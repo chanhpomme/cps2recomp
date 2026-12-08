@@ -18,7 +18,7 @@
 //   as 4 degrees a frame and 90 in all, for 3 seconds at most, and only the receiver among his team catches it;
 //   opponents intercept it as usual. Past those, or the receiver tackled, it is a loose ball. Should the receiver switch
 //   away, the passer takes the one it goes to.
-// - The markers: player 1's "1P" (red), player 2's "2P" (yellow, palette 0x17), the CPU's "COM" (blue).
+// - The markers: player 1's "1P" (red), player 2's "2P" (yellow, palette 0x17: markers.cpp), the CPU's "COM" (blue).
 //
 // Angles are worked out with integers only (online, the two machines must come out alike).
 #include "parts.h"
@@ -464,20 +464,6 @@ namespace {
         return true;
     }
 
-    // 03C952, the marker over a controlled character: player 2's on team 0 "2P", yellow (palette 0x17)
-    bool Marker(M68K &c) {
-        const uint32_t who = c.a[6] & 0xFFFFFF;
-        if (!Active() || Ram8(who + kChrTeam) != 0 || Ram8(who + kChrController) != 2) {
-            return false;
-        }
-        const uint16_t tile = ProgramWord(kMarkerTwo + Ram16(kMarkerFrame));
-        const int x = static_cast<int16_t>(Ram16(who + kObjScreenX)) - 0x18;
-        const int y = 0x100 - static_cast<int16_t>(Ram16(who + kObjScreenY)) - 0x44;
-        PutPiece(c, x, y, tile, static_cast<uint16_t>(0x200 | kMarkerTwoPalette), false);
-        Return(c);
-        return true;
-    }
-
     // Palette 0x17: the markers' (8) with the ramp the "2P" marker is drawn in (1-6, "COM"'s blue: 1 the arrow's edge,
     // 2 the box behind the letters, 3 their outline, 5 the letters and the arrow) yellow on a gold box, to be read on the
     // grass; each colour's brightness as palette 8 has it
@@ -491,6 +477,10 @@ namespace {
         }
     }
 } // namespace
+
+bool CoopActive() {
+    return Active();
+}
 
 void CoopChosen(bool on) {
     g_mem.chosen = on;
@@ -551,7 +541,6 @@ void RegisterCoop() {
     AddHook(HookAt(kKickoffWaitControls), "KickoffWait", KickoffWait);
     AddHook(HookAt(kCharacterFrame), "CharacterFrame", CharacterFrame);
     AddHook(HookAt(kJoinPlayer2), "JoinPlayer2", JoinPlayer2);
-    AddHook(HookAt(kMarker), "Marker", Marker);
 }
 
 } // namespace cps2recomp::csclub

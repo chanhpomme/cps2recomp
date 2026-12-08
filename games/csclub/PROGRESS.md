@@ -35,6 +35,12 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   the team no human plays (its bit not in `FF8BDC`: the opponents of 1P PLAY and of 2P VS CPU; none in 2P VS) neither
   run (`04FF94`: their heading `+E2` none, 0xFF) nor take an AI move (`0502AA`: none). Their keeper plays, their
   kickoffs are taken (the game's forced kick), tackles take the ball from them as usual.
+- **Markers' arrows** (Soccer only, every mode; [src/markers.cpp](src/markers.cpp)): a player's arrow points the way
+  his team scores (team 0 to the right, past x 0x500; team 1 to the left): co-op's player 2 "2P>". A player's character
+  off the screen (the pitch is wider and taller) has his marker kept at the screen's edge nearest him, its arrow
+  pointing his way (above or below only: the way he scores).
+  The game calls `03C952` for every controlled character, on the screen or not (screen x from `+34` - 0x40, the list's
+  y less 16 the screen's).
 - The buttons: Shoot | Pass | Tackle | Switch (game.cfg); the fourth is the port's (the game never reads it).
 - Checked: the mode select's three panels and cursor (round both ways), co-op matches with made-up play for both
   players (six 20,000-frame movies: 47 magnetized passes, 41 caught by their receiver, 4 volleyed, 1 loose at 90
@@ -135,7 +141,7 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `04AB28` | A character's frame (A6), its controls just copied (`04AADC` team 0, `04AB04` team 1). Hooked (co-op): team 1's cleared, but in the CPU's kickoff's wait |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
 | `001EA2` | Player 2 joining. Hooked (co-op): not |
-| `03C952` | A marker. Hooked (co-op): player 2's on team 0 "2P" in palette 0x17 |
+| `03C952` | A marker. Hooked (`Marker`, markers.cpp): co-op's player 2 on team 0 "2P" in palette 0x17; a player's arrow the way his team scores; a player's character off the screen, his marker at its edge (below the score's line at the top), the arrow on his side (its tile mirrored to the other side: "<1P", "2P>") |
 | `0026E4` | The select task's step (`+0x10`): 0 `002700` game select set up (hooked: `SelectSetUp`, the unseen run begins), 4 `00295A` game select, 8 `002B12` a sport chosen, 0xC `002B96` mode select set up, 0x10 `002C60` mode select, 0x14 `002D22` |
 | `0029A6` | Game select: the controls just read into D7 (buttons bits 4-6 choose at `0029F0`). Hooked: `SelectButtons` (a button) |
 | `002C7C` | Mode select: its controls read, each frame it is up. Hooked: `ModeSelect` (the unseen run ends) |
@@ -302,7 +308,8 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
 - **Start and coin**: `804020` inverted (`0014A0`) into `FF8B2C` (bit 0 Start P1, bit 1 Start P2; `B2D` before) and
   `FF8B2E` (coins). Joining during a game: `001E96` (P1) / `001EA2` (P2, a0 `AEA`) through `001EDC`: a credit, the bit
   into `BDB`/`BDC`/`AF0`, `BE1`++, `BF1` 1 when `BE1` ≥ 2. Skipped: on at `001EAE`.
-- **Markers**: drawn by `03C928` before each object on the lists (`03C18A`), for characters with `+02` ≠ 0, from the
+- **Markers**: drawn by `03C928` before each object on the lists (`03C18A`), for characters with `+02` ≠ 0 (off the
+  screen too), from the
   budget (`C70` - 3). Tiles by `03CE22` (data): team 0 player "1P" 4080…, team 0 CPU 4083…, team 1 player "2P" 4086…,
   team 1 CPU "COM" 4089… (by team and BDC, not `+02`), 4 frames by `FF06FA`; a 3×1 piece, attributes 0x208 (palette 8:
   1-6 a blue ramp, 9-13 red/pink, 15 0x930), at `+34`-0x18, 0x100-`+36`-0x44. The pass target (`+89`) only on the

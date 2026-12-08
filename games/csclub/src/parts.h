@@ -12,6 +12,7 @@
 //   select.cpp  the game select run unseen, and the mode select (its third entry, 2P VS CPU)
 //   coop.cpp    2P VS CPU: two players on one team against the CPU
 //   cheats.cpp  cheats (the CPU team idle)
+//   markers.cpp the markers over the players' characters: co-op's yellow 2P, and at the screen's edge when off it
 #pragma once
 
 #include "csclub.h"
@@ -77,5 +78,10 @@ void CoopFrame();
 void CoopState(Archive &ar);
 // The mode select's third entry was chosen: the next games are 2P VS CPU
 void CoopChosen(bool on);
+// 2P VS CPU being played (a match of it on)
+bool CoopActive();
+
+// markers.cpp
+void RegisterMarkers();
 
 } // namespace cps2recomp::csclub
