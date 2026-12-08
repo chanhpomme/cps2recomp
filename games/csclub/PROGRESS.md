@@ -410,6 +410,13 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   letters, `0791CC` places; indent `0791F8` = (11 − letters) × 8); palettes small flag `013200` (0x1B-0x1F), big
   `01321A` (`009B34` + it × 32 into 0x14/0x15); score bar `12D5A` (16 bytes: name and flag entries, x, y with bank
   bits, tile, attributes; `012794`/`0127C8`); results flag `13234` (`078022`). STAR's 0x16 is 0x17/0x18 in some.
+- **Portugal's flags**: one emblem everywhere, on the green and red's border, mostly yellow (a gold ring and band, the
+  armillary sphere) with a red shield, white inside but for a blue cross of quinas. The small flag's by hand (13 × 13,
+  in Mexico's small flags' palette 0x1C: A yellow, 7 gold, 3 red, 0 white, 5 blue); the big flags' (portrait, VS)
+  drawn at their size (radius a quarter of the height, its middle on the border) into the port's tiles `FD00` on (in
+  Mexico's big flags' palette 0x15: 5 yellow, 6 gold, 2 red, 0 white, 12 blue; the plain tiles' green 9, red 2), and
+  those two frames drawn by the port (FlagsObject → DrawBig, as `03C6DE`/`03C67A` would: the game's writers put every
+  tile in bank 1).
 - **Names on the team select**: each name's picture is placed so that its middle is at the frame's 40; player 1's at
   0x50 less the indent (`045D2C`), player 2's at 0x160 plus it (`045D54`): the game's names start at x 81 (player 1's)
   and end at 431 (player 2's). The indent must stay a byte's worth: `045D4A` loads the slot into the low byte of the
@@ -432,7 +439,7 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   row stone then a border (its stone the top's, mirrored). The 1-tile pieces' rows are 16 apart.
 - Free: program ROM `26EB7A`-`27FFFF` (FF), the port's tables from `26F000`; graphics bank 0 (tiles 0000-FFFF: the
   set's start at @800000), the port's tiles 0100-F9FF (giants.cpp's big pictures), FA00-FA3F (scroll 1's letters, title.cpp), FB68-FB8C (the
-  plate's stone), FC00-FC36 (flags.cpp's flags and names), FE00-FE15.
+  plate's stone), FC00-FC36 (flags.cpp's flags and names), FD00-FDFF (Portugal's big flags' emblem), FE00-FE15.
 
 ## Sounds seen## Sounds seen
 
