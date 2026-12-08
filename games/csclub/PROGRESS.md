@@ -32,11 +32,15 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   1P PLAY (the tournament) with player 2 on player 1's team. The port says which of team 0's characters each player
   controls (+02), in place of the game's switching for team 0: the one with the ball plays as usual, the other moves,
   volleys (B1) and switches (the fourth button: the teammate in the direction held, a 90-degree cone, else the one
-  nearest the ball). A CPU teammate who gets the ball goes to the player who last had it; the keeper holding it, to the
+  nearest the ball). A CPU teammate who gets the ball (a pass, a loose ball) goes to the other player than the one who last had it (the passer keeps his own); the keeper holding it, to the
   player nearer him. Kickoffs: the first of each match alternates (player 1 first), after a goal the player who did not
-  last have the ball; the kicker on field player 4, the other player on 3 (the kickoff's pass goes to him). A pass (ground or lob) to the other player is magnetized: at the pass's own speed (kept), turning
-  at most 4 degrees a frame and 90 in all, 3 seconds at most, only the receiver of his team catching it, opponents
-  intercepting as usual; past those, or the receiver tackled, loose. Markers: "1P" red, "2P" yellow (palette 0x17, palette
+  last have the ball; the kicker on field player 4, the other player on 3 (the kickoff's pass goes to him). A pass (ground or lob) to the other player is aimed as it is kicked: at its own speed (kept),
+  straight at where the receiver will be as it gets there (his place, and his run of the last frame that many frames on,
+  as far as 2 seconds); on its way it turns after that point at most a degree a frame and 15 in all (then straight on),
+  3 seconds at most, only the receiver of his team catching it, opponents intercepting as usual; past 3 seconds, or the
+  receiver tackled, loose. (At first it was not aimed and turned up to 4 degrees a frame and 90 in all: a strange curve.)
+  Over the six co-op movies (made-up play, the receiver's run changing often): 81 passes, 80 reaching the receiver
+  (caught, trapped or volleyed), 1 intercepted. Markers: "1P" red, "2P" yellow (palette 0x17, palette
   8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
 - **18 teams** (Soccer only; [src/teams.cpp](src/teams.cpp), [src/countries.cpp](src/countries.cpp),
   [src/flags.cpp](src/flags.cpp)): the team select's bottom row the game's eight and STAR (always there: the nine-flag
@@ -410,10 +414,17 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   0x50 less the indent (`045D2C`), player 2's at 0x160 plus it (`045D54`): the game's names start at x 81 (player 1's)
   and end at 431 (player 2's). The indent must stay a byte's worth: `045D4A` loads the slot into the low byte of the
   word the indent was read into, so a negative indent makes the slot a wrong one (and the name a wrong frame). The
-  port's names (PORTUGAL, NETHERLANDS, U.S.A, U.K: flags.cpp) are placed by FlagsObject on the name's object (handler
-  `045CFE`) to start at 81 or end at 431; elsewhere their middle at 40. U.S.A and U.K are spelled from the game's
-  letters (K from the UK's own "U K") with a stop drawn in the names' colours; on the VS screen (2P VS) in the yellow
-  font, its stop tile `2132` (its dot in the tile's columns 6-10), 8 wide.
+  port's names (PORTUGAL, NETHERLANDS, USA, UK: flags.cpp) are placed by FlagsObject on the name's object (handler
+  `045CFE`) to start at 81 or end at 431; elsewhere their middle at 40. USA and UK (the game's spaced out: "U S A",
+  "U K") are spelled from the game's letters (K from the UK's own name). The yellow font has a stop: tile `2132` (its
+  dot in the tile's columns 6-10).
+- **TRY AGAIN** (lost): each player's prompt object (A4, `+2` its player) reads the Start presses by `011A86` (`FF8B2C`
+  new against `FF8B2D`: 0 none, 1 player 1's or both, 2 player 2's) and compares D0 − 1 with `+2`: as its TRY AGAIN
+  counts down at `0049CE`/`00482E` (its digit by `005752` into `FF8BFB`), as it waits for a game of its own at
+  `004D5A`. Player 1's object reads first. In co-op player 2's Start went to his own object: a new game of his alone
+  (his team select) while player 1's TRY AGAIN ran out. Hooked (`TryAgainOne`/`TryAgainTwo`, `OwnStart`): in co-op
+  player 2's Start is taken as player 1's on his TRY AGAIN (both go on, co-op again), and not as a game of player 2's
+  own while that TRY AGAIN is up (seen this frame or the last).
 - **Players' prompts** ("INSERT COIN", "PRESS START", "JOIN IN!"; records from `024C80`, player 1's at x 0x46, player
   2's at 0x166, y 0xF0): 8 entries kept at `FF9E74` as the object list has them, copied into it each frame at
   `03C45E`. Hooked (`PromptsCopied`, co-op from its team select on: player 2's left out).

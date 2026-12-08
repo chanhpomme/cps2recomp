@@ -10,20 +10,25 @@
 //   teammate in the direction held (a 90-degree cone, the nearest), or with none there or none held the one nearest the
 //   ball; never the ball's holder, the other player's, or the keeper. Defending or with the ball loose, both play fully
 //   and both switch; nothing switches by itself.
-// - A CPU teammate who gets the ball is taken by the player who last had it; the keeper holding it, by the player nearer
-//   him, who goes back to his own as the keeper lets it go.
+// - A CPU teammate who gets the ball (a pass to him, or a loose ball) is taken by the other player, not the one who last
+//   had it (he keeps his own; the other's goes to the CPU); the keeper holding it, by the player nearer him, who goes
+//   back to his own as the keeper lets it go.
 // - Kickoffs: the first of each match alternates, player 1 first; after a goal, the player who did not last have the
 //   ball kicks off (from field player 4), and the other receives its pass (on 3).
-// - A pass (ground or lob) to the other player is magnetized: at the pass's speed it turns towards the receiver, as far
-//   as 4 degrees a frame and 90 in all, for 3 seconds at most, and only the receiver among his team catches it;
-//   opponents intercept it as usual. Past those, or the receiver tackled, it is a loose ball. Should the receiver switch
-//   away, the passer takes the one it goes to.
+// - A pass (ground or lob) to the other player is aimed as it is kicked: at its own speed, straight at where the
+//   receiver will be as it gets there (where he is, and his run so far that many frames on). On its way it turns after
+//   him no more than a degree a frame and 15 in all (no more after that), for 3 seconds at most, and only the receiver
+//   among his team catches it; opponents intercept it as usual. Past 3 seconds, or the receiver tackled, it is a loose
+//   ball. Should the receiver switch away, the passer takes the one it goes to.
+// - Lost (TRY AGAIN, player 1's countdown): either player's Start continues, co-op again (player 2's taken as player
+//   1's; his own "press start" not a game of his own then).
 // - The markers: player 1's "1P" (red), player 2's "2P" (yellow, palette 0x17: markers.cpp), the CPU's "COM" (blue).
 //
 // Angles are worked out with integers only (online, the two machines must come out alike).
 #include "parts.h"
 #include "state.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace cps2recomp::csclub {
@@ -51,12 +56,17 @@ namespace {
         int16_t homingFrames = 0;
         int32_t turned = 0;       // in thousandths of a degree
         int32_t homingSpeed = 0;  // the pass's speed as it was kicked (kept: the ground's friction does not slow it)
+        int32_t lastX[kTeamSize] = {}, lastY[kTeamSize] = {}; // team 0's places the frame before (their runs)
+        int8_t tryAgainUp = 0; // player 1's TRY AGAIN seen this frame or the last
     } g_mem;
 
-    constexpr int32_t kMostTurn = 4000, kMostTurned = 90000; // thousandths of a degree
+    constexpr int32_t kMostTurn = 1000, kMostTurned = 15000; // thousandths of a degree
     constexpr int16_t kMostHoming = 180;                     // 3 seconds
-    // cos and sin of 4 degrees, as 16.16
-    constexpr int64_t kCos4 = 65376, kSin4 = 4572;
+    // cos and sin of 1 degree, as 16.16
+    constexpr int64_t kCosTurn = 65526, kSinTurn = 1144;
+    // (a pass's aim: the receiver's run looked ahead as far as 2 seconds, worked out three times over)
+    constexpr int64_t kMostLead = 120;
+    constexpr int kAimRounds = 3;
 
     uint32_t Char(int index) {
         return kTeam0 + static_cast<uint32_t>(index) * kCharSize;
@@ -225,8 +235,11 @@ namespace {
             } else if (holder == g_mem.human[1]) {
                 g_mem.lastHolder = 1;
             } else {
-                // A CPU teammate: the player who last had the ball takes him
-                g_mem.human[g_mem.lastHolder] = static_cast<int8_t>(holder);
+                // A CPU teammate: the other player than the one who last had the ball takes him (the passer keeps his
+                // own), and has it now
+                const int other = 1 - g_mem.lastHolder;
+                g_mem.human[other] = static_cast<int8_t>(holder);
+                g_mem.lastHolder = static_cast<int8_t>(other);
             }
         }
     }
@@ -276,6 +289,49 @@ namespace {
         SetRam8(kKickPlayer, static_cast<uint8_t>(g_mem.kicker + 1));
     }
 
+    // The pass just kicked aimed straight at where its receiver will be as it gets there: where he is, and his run of the
+    // last frame that many frames on (the pass's own speed kept; positions and speeds 16.16 pixels, a speed a frame's)
+    // Where the receiver will be as the pass gets there, from the ball (in 1/256 pixels: dx, dy)
+    void Lead(int64_t speed, int64_t &dx, int64_t &dy) {
+        const uint32_t target = Char(g_mem.target);
+        const int64_t bx = static_cast<int32_t>(Ram32(kBall + kBallX)), by = static_cast<int32_t>(Ram32(kBall + kBallY));
+        const int64_t tx = PosX(target), ty = PosY(target);
+        const int64_t runX = tx - g_mem.lastX[g_mem.target], runY = ty - g_mem.lastY[g_mem.target];
+        int64_t px = tx, py = ty;
+        for (int round = 0; round < kAimRounds; round++) {
+            dx = (px - bx) >> 8;
+            dy = (py - by) >> 8;
+            const int64_t frames = std::min<int64_t>(SquareRoot(dx * dx + dy * dy) * 256 / speed, kMostLead);
+            px = tx + runX * frames;
+            py = ty + runY * frames;
+        }
+        dx = (px - bx) >> 8;
+        dy = (py - by) >> 8;
+    }
+
+    void AimPass() {
+        const int64_t speed = g_mem.homingSpeed;
+        if (speed <= 0) {
+            return;
+        }
+        int64_t dx, dy;
+        Lead(speed, dx, dy);
+        const int64_t distance = SquareRoot(dx * dx + dy * dy);
+        if (distance == 0) {
+            return;
+        }
+        SetRam32(kBall + kBallVX, static_cast<uint32_t>(static_cast<int32_t>(dx * speed / distance)));
+        SetRam32(kBall + kBallVY, static_cast<uint32_t>(static_cast<int32_t>(dy * speed / distance)));
+    }
+
+    // Team 0's places, kept for their runs
+    void KeepPlaces() {
+        for (int n = 0; n < kTeamSize; n++) {
+            g_mem.lastX[n] = PosX(Char(n));
+            g_mem.lastY[n] = PosY(Char(n));
+        }
+    }
+
     void Magnet() {
         const uint16_t state = BallState();
         if (g_mem.homing) {
@@ -309,6 +365,7 @@ namespace {
         g_mem.turned = 0;
         const int64_t vx = static_cast<int32_t>(Ram32(kBall + kBallVX)), vy = static_cast<int32_t>(Ram32(kBall + kBallVY));
         g_mem.homingSpeed = static_cast<int32_t>(SquareRoot(vx * vx + vy * vy));
+        AimPass();
     }
 
     // 06467A, the ball's frame: the magnetized pass turned towards its receiver (the game's own aiming off)
@@ -320,13 +377,16 @@ namespace {
             MakeLoose();
             return false;
         }
-        const uint32_t target = Char(g_mem.target);
         const int64_t vx = static_cast<int32_t>(Ram32(kBall + kBallVX)), vy = static_cast<int32_t>(Ram32(kBall + kBallVY));
-        const int64_t dx = (PosX(target) - static_cast<int32_t>(Ram32(kBall + kBallX))) >> 8;
-        const int64_t dy = (PosY(target) - static_cast<int32_t>(Ram32(kBall + kBallY))) >> 8;
-        const int64_t speed = SquareRoot(vx * vx + vy * vy), distance = SquareRoot(dx * dx + dy * dy);
         const int64_t keep = g_mem.homingSpeed;
-        if (speed == 0 || distance == 0 || keep == 0) {
+        if (keep <= 0) {
+            return false;
+        }
+        // (towards where the receiver will be as it gets there, as it was aimed)
+        int64_t dx, dy;
+        Lead(keep, dx, dy);
+        const int64_t speed = SquareRoot(vx * vx + vy * vy), distance = SquareRoot(dx * dx + dy * dy);
+        if (speed == 0 || distance == 0) {
             return false;
         }
         const int64_t cross = vx * dy - vy * dx, dot = vx * dx + vy * dy;
@@ -335,27 +395,27 @@ namespace {
         if (dot < 0) {
             angle = 180000 - angle;
         }
+        // (no more turning once 15 degrees are turned: it goes on straight)
+        if (g_mem.turned >= kMostTurned) {
+            return false;
+        }
         int64_t nx, ny;
         if (angle <= kMostTurn) {
             nx = dx * keep / distance;
             ny = dy * keep / distance;
         } else {
-            const int64_t s = cross >= 0 ? kSin4 : -kSin4;
-            nx = ((vx * kCos4 - vy * s) >> 16) * keep / speed;
-            ny = ((vx * s + vy * kCos4) >> 16) * keep / speed;
+            const int64_t s = cross >= 0 ? kSinTurn : -kSinTurn;
+            nx = ((vx * kCosTurn - vy * s) >> 16) * keep / speed;
+            ny = ((vx * s + vy * kCosTurn) >> 16) * keep / speed;
             angle = kMostTurn;
         }
         g_mem.turned += static_cast<int32_t>(angle);
-        if (g_mem.turned > kMostTurned) {
-            MakeLoose();
-            return false;
-        }
         SetRam32(kBall + kBallVX, static_cast<uint32_t>(static_cast<int32_t>(nx)));
         SetRam32(kBall + kBallVY, static_cast<uint32_t>(static_cast<int32_t>(ny)));
         return false;
     }
 
-    // 064DFA, the game aiming a pass at its receiver: not a magnetized one (it turns as far as 4 degrees a frame)
+    // 064DFA, the game aiming a pass at its receiver: not a magnetized one (the port aims it)
     bool BallAims(M68K &c) {
         if (!g_mem.homing || !Active()) {
             return false;
@@ -464,6 +524,46 @@ namespace {
         return true;
     }
 
+    // The Start presses as 011A86 has them: 0 none, 1 player 1's (or both), 2 player 2's
+    int StartPressed(uint8_t presses) {
+        return presses == 0 ? 0 : presses == 2 ? 2 : 1;
+    }
+    uint8_t StartPresses() {
+        return static_cast<uint8_t>(Ram8(kStartButtons) & ~Ram8(kStartButtonsBefore) & 3);
+    }
+    // 0049CE and 00482E, player 1's TRY AGAIN (a player's object, A4: +2 its player) reading the Start presses (011A86;
+    // then D0 less 1 against +2): in co-op player 2's taken as player 1's, both going on together
+    bool TryAgain(M68K &c, uint32_t then) {
+        if (!g_mem.chosen || !SoccerOnly() || Ram8((c.a[4] & 0xFFFFFF) + kPromptPlayer) != 0) {
+            return false;
+        }
+        g_mem.tryAgainUp = 2;
+        const uint8_t presses = StartPresses();
+        c.d[0] = (c.d[0] & 0xFFFF0000u) | static_cast<uint32_t>(presses & 2 ? 1 : StartPressed(presses));
+        c.d[1] = (c.d[1] & 0xFFFF0000u) | presses;
+        c.pc = then;
+        return true;
+    }
+    bool TryAgainOne(M68K &c) {
+        return TryAgain(c, kTryAgainOneThen);
+    }
+    bool TryAgainTwo(M68K &c) {
+        return TryAgain(c, kTryAgainTwoThen);
+    }
+    // 004D5A, a player's object waiting for his Start (a game of his own): player 2's not, in co-op while player 1's
+    // TRY AGAIN is up (it went to him)
+    bool OwnStart(M68K &c) {
+        if (!g_mem.chosen || !SoccerOnly() || g_mem.tryAgainUp == 0 || Ram8((c.a[4] & 0xFFFFFF) + kPromptPlayer) != 1) {
+            return false;
+        }
+        const uint8_t presses = StartPresses();
+        const int pressed = StartPressed(presses);
+        c.d[0] = (c.d[0] & 0xFFFF0000u) | static_cast<uint32_t>(pressed == 2 ? 0 : pressed);
+        c.d[1] = (c.d[1] & 0xFFFF0000u) | presses;
+        c.pc = kOwnStartThen;
+        return true;
+    }
+
     // 03C45E, the players' prompts copied into the object list (A4): player 2's (at the top right) left out while co-op
     // is played, from its team select on (he plays already): an entry of nothing in its place
     bool PromptsCopied(M68K &c) {
@@ -523,6 +623,9 @@ Drawn CoopObject(M68K &, uint32_t) {
 }
 
 void CoopBeforeFrame(const uint16_t *players) {
+    if (g_mem.tryAgainUp > 0) {
+        g_mem.tryAgainUp--;
+    }
     for (int p = 0; p < kPlayers; p++) {
         const bool held = (players[p] & kKick1) != 0;
         g_mem.switchPressed[p] = held && !g_mem.switchHeld[p];
@@ -549,6 +652,7 @@ void CoopFrame() {
     }
     ApplyControllers();
     YellowMarkerPalette();
+    KeepPlaces();
 }
 
 void CoopState(Archive &ar) {
@@ -559,6 +663,9 @@ void CoopState(Archive &ar) {
 void RegisterCoop() {
     AddHook(HookAt(kBallMoves), "BallMoves", BallMoves);
     AddHook(HookAt(kPromptsCopied), "PromptsCopied", PromptsCopied);
+    AddHook(HookAt(kTryAgainOne), "TryAgainOne", TryAgainOne);
+    AddHook(HookAt(kTryAgainTwo), "TryAgainTwo", TryAgainTwo);
+    AddHook(HookAt(kOwnStart), "OwnStart", OwnStart);
     AddHook(HookAt(kBallAims), "BallAims", BallAims);
     AddHook(HookAt(kBallLands), "BallLands", BallLands);
     AddHook(HookAt(kBallBounces), "BallBounces", BallBounces);

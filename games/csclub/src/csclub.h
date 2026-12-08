@@ -381,8 +381,6 @@ constexpr uint32_t kFramePieceAttributes = 6, kFramePiecePlace = 8, kFramePieceT
 // object's handler
 constexpr int kNameMiddle = 40, kNameLeft = 81, kNameRight = 431, kNamePlayerOne = 0x50, kNamesMiddle = 0x100;
 constexpr uint32_t kTeamNameHandler = 0x045CFE;
-// (the yellow font's stop, its dot in columns 6-10)
-constexpr uint16_t kFontStop = 0x2132;
 // The score bar's name and small flag (012794 team 0's, 0127C8 team 1's): 16 bytes a country at 12D5A, two entries of
 // x, y (added to 0xE0C8/0xE138, 0x20B0: the y's bank bits too), tile, attributes. The results' small flag (078022: D7
 // the country, A3 a list its x and y are written in, the tile from 13234 then 0x114/0x115)
@@ -402,6 +400,12 @@ constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
 constexpr uint32_t kPromptsCopied = 0x03C45E, kPrompts = 0xFF9E74;
 constexpr int kPromptEntries = 8;
 constexpr uint16_t kPromptRight = 0x100, kPromptTop = 0x30;
+// Each player's prompt object (A4, +2 its player: 0 or 1) reads the Start presses by 011A86 (FF8B2C new against FF8B2D:
+// D0 0 none, 1 player 1's or both, 2 player 2's) then compares D0 less 1 with +2: at 0049CE and 00482E as its TRY AGAIN
+// counts down (on at 0049D4, 004834), at 004D5A as it waits for a game of its own (on at 004D60)
+constexpr uint32_t kTryAgainOne = 0x0049CE, kTryAgainOneThen = 0x0049D4, kTryAgainTwo = 0x00482E,
+                   kTryAgainTwoThen = 0x004834, kOwnStart = 0x004D5A, kOwnStartThen = 0x004D60;
+constexpr uint32_t kStartButtons = 0xFF8B2C, kStartButtonsBefore = 0xFF8B2D, kPromptPlayer = 0x02;
 // The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
 // 03CE22 team 0 player "1P", 03CE2A team 1 player "2P", 03CE32 team 0 CPU, 03CE3A team 1 CPU "COM"; 4 frames, by
 // FF06FA; one piece 3x1 blocks, palette 8 (attributes 0x208) at +34 - 0x18

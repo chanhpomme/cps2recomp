@@ -14,8 +14,8 @@
 //   Netherlands' order, in Russia's colours; Portugal's of Mexico's green and red tiles, in Mexico's colours.
 // - The VS screen's name, in the yellow font: spelled.
 //
-// The USA's and the UK's names are spelled by the port too, "U.S.A" and "U.K" (the game's "U S A", "U K"): the
-// letters cut from the game's names, the stop drawn in their colours; on the VS screen the yellow font's stop.
+// The USA's and the UK's names are spelled by the port too, "USA" and "UK" (the game's "U S A", "U K", spaced out):
+// the letters cut from the game's names.
 // The names the port makes are placed as the game's are (their middle at the frame's 40): the team select's start
 // where the game's do.
 #include "parts.h"
@@ -37,7 +37,7 @@ namespace {
         uint32_t tiles;
     };
     constexpr Named kNamed[] = {
-        {kPortugal, "PORTUGAL", 0xFC10}, {kNetherlands, "NETHERLANDS", 0xFC20}, {kUsa, "U.S.A", 0xFC30}, {kUnitedKingdom, "U.K", 0xFC34},
+        {kPortugal, "PORTUGAL", 0xFC10}, {kNetherlands, "NETHERLANDS", 0xFC20}, {kUsa, "USA", 0xFC30}, {kUnitedKingdom, "UK", 0xFC34},
     };
     constexpr int kNames = static_cast<int>(std::size(kNamed));
     // (each made country's small flag: two tiles)
@@ -110,24 +110,12 @@ namespace {
         {'D', kCanada, 32, 40},                                               // CANADA
         {'K', kUnitedKingdom, 29, 37},                                        // U K
     };
-    // The stop, in the names' colours (their letters' feet: 5 and 6, the shadow 0), three columns
-    constexpr const char *kStop[16] = {"...", "...", "...", "...", "...", "...", "...", "...",
-                                       "...", "...", "...", "...", "550", "660", "660", ".00"};
+
     // The name spelled in the game's names' letters, a column apart
     bool MakeName(const uint8_t *graphics, const char *spelled, Picture &name) {
         memset(name.pixels, kClear, sizeof(name.pixels));
         int x = 0;
         for (const char *letter = spelled; *letter; letter++) {
-            if (*letter == '.') {
-                for (int row = 0; row < 16; row++) {
-                    for (int k = 0; k < 3; k++) {
-                        const char v = kStop[row][k];
-                        name.pixels[row][x + k] = v == '.' ? kClear : static_cast<uint8_t>(v - '0');
-                    }
-                }
-                x += 4;
-                continue;
-            }
             const Source *source = nullptr;
             for (const Source &one : kSources) {
                 source = one.letter == *letter ? &one : source;
@@ -307,9 +295,8 @@ void MakeFlagsData(const std::function<void(uint32_t address, const std::vector<
     for (int n = 0; n < kNames; n++) {
         const uint8_t country = kNamed[n].country;
         const std::string spelled = kNamed[n].spelled;
-        // The VS screen's name, in the yellow font, as Russia's frame (its letters 16 apart: 0791CC); a stop 8 wide (its
-        // tile 6 to the left: its dot in the tile's columns 6-10), and the name centred on 11 letters' width as the
-        // game's are ((11 - letters) x 8)
+        // The VS screen's name, in the yellow font, as Russia's frame (its letters 16 apart: 0791CC), centred on 11
+        // letters' width as the game's are ((11 - letters) x 8)
         {
             const uint32_t russiaPlaces = ProgramLong(russiaVsName + kFramePlaces) & 0xFFFFFF;
             const int firstX = static_cast<int16_t>(ProgramWord(russiaPlaces)), firstY = static_cast<int16_t>(ProgramWord(russiaPlaces + 2));
@@ -320,18 +307,17 @@ void MakeFlagsData(const std::function<void(uint32_t address, const std::vector<
             word(frame, 0x2000);
             word(frame, static_cast<uint32_t>(spelled.size()));
             for (size_t k = 0; k < spelled.size(); k++) {
-                const bool stop = spelled[k] == '.';
-                const int x = stop ? cursor - 6 : cursor;
+                const int x = cursor;
                 word(places, static_cast<uint32_t>(k == 0 ? firstX + x : x - last) & 0xFFFF);
                 word(places, static_cast<uint32_t>(k == 0 ? firstY : 0) & 0xFFFF);
                 last = x;
-                cursor += stop ? 8 : 16;
+                cursor += 16;
             }
             write(to, places);
             longword(frame, to);
             to += (static_cast<uint32_t>(places.size()) + 15) & ~15u;
             for (char letter : spelled) {
-                word(frame, letter == '.' ? kFontStop : kFontYellow + 10u + static_cast<uint32_t>(letter - 'A'));
+                word(frame, kFontYellow + 10u + static_cast<uint32_t>(letter - 'A'));
                 word(frame, ProgramWord(russiaVsName + kFrameFirst + 2));
             }
             frameFor(kVsNames, country, frame);
