@@ -74,15 +74,17 @@ namespace {
         MakeCoopLabel(graphics, size);
         MakeCountryTiles(graphics, size);
         MakePlateTiles(graphics, size);
+        MakeGiants(graphics, size);
     }
 
     // 03C552, an object about to be drawn: each part says what it makes of it. One not drawn leaves by the routine's
     // own way out for an object not shown (03C5A2, an rts).
     bool DrawObject(M68K &c) {
+        const uint32_t obj = c.a[6] & 0xFFFFFF;
+        GiantsObject(c, obj); // (cheats: with or without Soccer only)
         if (!SoccerOnly()) {
             return false;
         }
-        const uint32_t obj = c.a[6] & 0xFFFFFF;
         for (Drawn (*part)(M68K &, uint32_t) : {TitleObject, SelectObject, CoopObject, TeamsObject, FlagsObject}) {
             if (part(c, obj) == Drawn::Hidden) {
                 Return(c);
@@ -99,6 +101,7 @@ namespace {
 
     void BeforeFrame(Machine &machine) {
         CoopBeforeFrame(machine.players);
+        CheatsBeforeFrame(machine);
         CountriesBeforeFrame();
         TeamsBeforeFrame();
     }
@@ -115,6 +118,7 @@ namespace {
         SelectState(ar);
         CoopState(ar);
         TeamsState(ar);
+        CheatsState(ar);
     }
 } // namespace
 
@@ -126,7 +130,7 @@ void RegisterGame() {
     game.features.push_back({"soccer_only", "Game", "Soccer only",
                              "Kick Stars alone: the title is Kick Stars' (its logo, on the green background), the attract "
                              "mode shows soccer only, Start goes straight to the mode select, which adds 2P VS CPU (two "
-                             "players on one team), and 17 teams to choose (STAR, Portugal, the Netherlands, the USA, "
+                             "players on one team), and 18 teams to choose (STAR, Portugal, the Netherlands, the UK, the USA, "
                              "China, Korea, Taiwan, Singapore, Australia). Off: all three sports, as the board has them.",
                              kFeatureEnhanced});
     AddHook(HookAt(kDrawObject), "DrawObject", DrawObject);
@@ -136,6 +140,7 @@ void RegisterGame() {
     RegisterSelect();
     RegisterCoop();
     RegisterCheats();
+    RegisterGiants();
     RegisterMarkers();
     RegisterTeams();
     RegisterCountries();

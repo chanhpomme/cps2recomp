@@ -11,10 +11,11 @@
 //   attract.cpp the attract mode, soccer alone
 //   select.cpp  the game select run unseen, and the mode select (its third entry, 2P VS CPU)
 //   coop.cpp    2P VS CPU: two players on one team against the CPU
-//   cheats.cpp  cheats (the CPU team idle)
+//   cheats.cpp  cheats (the CPU team idle, the clock stopped, the debug radar and menu)
+//   giants.cpp  cheats drawn: big heads, a giant ball
 //   countries.cpp  the new teams' countries made (colours, types), kit clashes
 //   flags.cpp   Portugal's and the Netherlands' flags and names
-//   teams.cpp   17 teams to choose: the team select's second row, the tournament's draw
+//   teams.cpp   18 teams to choose: the team select's second row, the tournament's draw
 //   markers.cpp the markers over the players' characters: co-op's yellow 2P, and at the screen's edge when off it
 #pragma once
 
@@ -25,6 +26,7 @@
 
 namespace cps2recomp {
 class Archive;
+class Machine;
 }
 
 namespace cps2recomp::csclub {
@@ -80,6 +82,14 @@ void MakeCoopLabel(uint8_t *graphics, size_t size);
 
 // cheats.cpp
 void RegisterCheats();
+void CheatsBeforeFrame(Machine &machine);
+void CheatsState(Archive &ar);
+
+// giants.cpp: Big heads and Giant ball (cheats), their big pictures made as the graphics load, drawn in front of the
+// characters' and the ball's own
+void RegisterGiants();
+void MakeGiants(uint8_t *graphics, size_t size);
+void GiantsObject(M68K &c, uint32_t obj);
 
 // coop.cpp
 void RegisterCoop();

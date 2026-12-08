@@ -193,6 +193,19 @@ constexpr uint8_t kTextPalette = 0x11;
 // FF06EC), its budget (FF8C70) less one a piece
 constexpr uint32_t kObjListBank = 0xFFA6B6, kObjListCameraY = 0xFF06EC, kObjBudget = 0xFF8C70;
 constexpr uint32_t kObjScreenX = 0x34, kObjScreenY = 0x36;
+// The draw routine's own (03C552): the list's x bits for this object (FF06F6: FFA6B6's, or +2E's low 3 bits as bits
+// 13-15 when +2E is negative), no budget kept when FF06FC is set, +2F added to a piece's attributes (not a character's)
+constexpr uint32_t kObjDrawBank = 0xFF06F6, kObjNoBudget = 0xFF06FC, kObjBankOwn = 0x2E, kObjAttributesAdd = 0x2F,
+                   kObjShown = 0x01;
+// Frame records (+12 of an object): +0 its tiles (the budget), +2 its writer (0 one piece, 4 pieces, 0xC tiles), +6
+// the pieces (type 4: tile and attributes each, from +12) or the attributes (type 0xC: its tiles from +12), +8 the
+// places (the first's x and y, then each next's from the last). Type 4 for a character (A6 below the ball, FFB5FE)
+// by 03C814: a piece's palette not 4, 5 or E has its team's two added (+6D x 2); +6 negative its own. Mirrored (+7):
+// x = +34 - the place - the piece's width, flipped
+constexpr uint16_t kFrameOne = 0x0, kFrameFour = 0x4, kFrameTiles = 0xC;
+// The soccer characters' frames (type 4) and the ball's (types 0xC and 4: the ball 14 pixels across)
+constexpr uint32_t kCharacterFramesFrom = 0x21E000, kCharacterFramesTo = 0x22A000;
+constexpr uint32_t kBallFramesFrom = 0x21EAE0, kBallFramesTo = 0x21ED90;
 
 // --- A soccer match (Kick Stars; PROGRESS.md "Soccer match") ---
 
@@ -248,7 +261,17 @@ constexpr uint32_t kAiHeading = 0x04FF94, kAiScript = 0x0502AA;
 // The debug switches (FF8B37, from 8040B0 each frame, 001522; FF8B36 from 8040B1): bit 4 the radar (03C164, 03CCFE),
 // set as the match's objects are about to be drawn (03C14A)
 constexpr uint32_t kDebugSwitches = 0xFF8B37, kMatchObjectsDrawn = 0x03C14A;
+// Test mode begins (028D54's task, 028D7E): the developers' test menu (02ADC2, its strings by 02D848 from the table
+// 02F202: TEST MENU with 13 rows) when player 1 holds Shot (FF8B32 bit 4) and FF8C17 is set or FF8BA2 is 1; else the
+// operator's (028D8E; strings by 0294F0 from 02DAFC: 9 rows)
+// (028D66: the test mode's task waking, each frame, till FF8BE0 is set)
+constexpr uint32_t kTestModeBegins = 0x028D66, kTestModeOn = 0xFF8BE0, kDebugTestMode = 0x02ADC2;
 constexpr uint8_t kDebugRadar = 0x10;
+// The match clock (FF8C92-FF8C95: minutes, tens, units, the second's frames; 2'00" set at 0780E4, 3'00" for 2P VS):
+// ticked each frame at 078230 (the second's frames from FF0AF2, the seconds' digits borrowed, time up at 0'00"), then
+// drawn at 07828A (07829C a sound at 1'05"). Another sport's copy ticks at 1E1EDE, drawn at 1E1FA6
+constexpr uint32_t kMatchClock = 0xFF8C92, kClockTicks = 0x078230, kClockDrawn = 0x07828A, kClockTicksOther = 0x1E1EDE,
+                   kClockDrawnOther = 0x1E1FA6;
 constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
 // --- Teams (PROGRESS.md "Teams") ---
 //
@@ -291,7 +314,8 @@ constexpr uint32_t kTeamOneSlot = 0xFF8C96, kTeamTwoSlot = 0xFF8C97;
 // The game's random numbers (01183A: FF8C90 x 5 + 0x3711)
 constexpr uint32_t kRandom = 0xFF8C90;
 // Countries (the sports' list)
-constexpr uint8_t kJapan = 0x00, kKorea = 0x01, kChina = 0x02, kTaiwan = 0x03, kSingapore = 0x06, kRussia = 0x0F,
+constexpr uint8_t kJapan = 0x00, kKorea = 0x01, kChina = 0x02, kTaiwan = 0x03, kSingapore = 0x06, kUnitedKingdom = 0x0A,
+                  kRussia = 0x0F,
                   kCanada = 0x10, kUsa = 0x11, kAustralia = 0x15, kStar = 0x16;
 // Portugal and the Netherlands: two countries the soccer game never plays (Russia's and Canada's data), made over by the
 // port (countries.cpp) while Soccer only is on
@@ -313,7 +337,7 @@ constexpr uint32_t kPortraitColours = 0x009F14, kPortraitColoursSame = 0x00AA94,
 // A country's team type (a byte; 0, 1, 8 offensive, 2-3 balanced, 4-5 defensive, 6-7 counter-attackers: its skills,
 // 03D118, and places, 03E016, are the type's), and its strength for the tournament's other results (046652: two words)
 constexpr uint32_t kTeamTypes = 0x0788E8, kTeamStrengths = 0x03DA3A;
-constexpr uint8_t kTypeOffensive = 1, kTypeBalanced = 3, kTypeDefensive = 5;
+constexpr uint8_t kTypeOffensive = 1, kTypeBalancedOther = 2, kTypeBalanced = 3, kTypeDefensive = 5;
 // A country's name said (006472 player 1's: sound 0x80 + it; 00648C player 2's: 0xA0 + it), D0 the country
 constexpr uint32_t kCountryVoiceOne = 0x006472, kCountryVoiceTwo = 0x00648C;
 constexpr uint8_t kSpain = 0x0E;
@@ -348,7 +372,7 @@ constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
 // 03CE22 team 0 player "1P", 03CE2A team 1 player "2P", 03CE32 team 0 CPU, 03CE3A team 1 CPU "COM"; 4 frames, by
 // FF06FA; one piece 3x1 blocks, palette 8 (attributes 0x208) at +34 - 0x18
 constexpr uint32_t kMarker = 0x03C952, kMarkerFrame = 0xFF06FA;
-constexpr uint32_t kMarkerOne = 0x03CE22, kMarkerTwo = 0x03CE2A, kMarkerCom = 0x03CE3A;
+constexpr uint32_t kMarkerOne = 0x03CE22, kMarkerTwo = 0x03CE2A, kMarkerComZero = 0x03CE32, kMarkerCom = 0x03CE3A;
 constexpr uint8_t kMarkerPalette = 8, kMarkerTwoPalette = 0x17;
 
 // --- The attract mode (its task at 02508C, after the warnings) ---

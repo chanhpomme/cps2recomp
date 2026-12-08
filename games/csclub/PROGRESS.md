@@ -31,15 +31,15 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   at most 4 degrees a frame and 90 in all, 3 seconds at most, only the receiver of his team catching it, opponents
   intercepting as usual; past those, or the receiver tackled, loose. Markers: "1P" red, "2P" yellow (palette 0x17, palette
   8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
-- **17 teams** (Soccer only; [src/teams.cpp](src/teams.cpp), [src/countries.cpp](src/countries.cpp),
+- **18 teams** (Soccer only; [src/teams.cpp](src/teams.cpp), [src/countries.cpp](src/countries.cpp),
   [src/flags.cpp](src/flags.cpp)): the team select's bottom row the game's eight and STAR (always there: the nine-flag
-  layout the game has once STAR is unlocked), a row above of eight more: Portugal, the Netherlands, the USA, China, Korea,
+  layout the game has once STAR is unlocked), a row above of nine more, placed as the bottom's: Portugal, the Netherlands, the UK, the USA, China, Korea,
   Taiwan, Singapore, Australia (countries of the sports' list; Portugal and the Netherlands in Russia's and Canada's
   places, which soccer never plays). Left/right along a row, up/down between them; the team shown (portrait, name, type)
   and the countdown up a row; the plate under the flags one, a row taller (its top row up a row, two rows of stone the
-  port makes from its tiles between). The 1P tournament: the player's team and seven drawn from the other fifteen (not STAR), by
-  the game's random numbers. China's, Portugal's and the Netherlands' kits and portraits made from Spain's colours (China
-  Korea's skin and hair); their types and strengths given; Portugal and the Netherlands (no voice) say "Kick Stars!";
+  port makes from its tiles between). The 1P tournament: the player's team and seven drawn from the other sixteen (not STAR), by
+  the game's random numbers. China's, Portugal's, the Netherlands' and the UK's kits and portraits made from Spain's colours (China
+  Korea's skin and hair; the UK's flag, name and voice the game's); their types and strengths given; Portugal and the Netherlands (no voice) say "Kick Stars!";
   their flags (small, big, the score bar's) and names (the team select's, the score bar's, the VS screen's) made by the
   port. Kits too close in colour: team 1 in its change kit. All of it written over the program ROM's data while Soccer
   only is on, the game's put back when off.
@@ -47,10 +47,29 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   numbered, for each player, the ball's, the pass's target marked), left behind a debug switch: `FF8B37` (read from
   `8040B0` each frame, `001522`) bit 4, set as the match's objects are about to be drawn (`03C14A`); `03C164` keeps the
   objects' list for it, `03CCFE` draws it.
+- **Debug menu** (a command on the Cheats page; [src/cheats.cpp](src/cheats.cpp)): the developers' TEST MENU, 13 rows
+  (INPUT, OUTPUT, SOUND & VOICE, COLOR, DOT CROSS HATCH, MEMORY CHECK, CHAR TEST, BLOCK TEST, SCROLL TEST, HIT MAKER, BALL
+  TEST, SHOOT EDIT, EXIT) in place of the operator's 9: the test switch held 6 frames, and as test mode's task wakes
+  (`028D66`, `FF8BE0` set) on at `02ADC2`. On the board: player 1's Shot held as test mode begins (`028D7E`), with
+  `FF8C17` set or `FF8BA2` 1. Strings: the operator's by `0294F0` from the table `02DAFC`, the developers' by `02D848`
+  from `02F202` (each: x, y, colour, the text, "/" a new line, FF the end).
 - **Idle CPU team** (`idle_cpu`, Cheats; [src/cheats.cpp](src/cheats.cpp)): in play (mode 0x14) the field players of
   the team no human plays (its bit not in `FF8BDC`: the opponents of 1P PLAY and of 2P VS CPU; none in 2P VS) neither
   run (`04FF94`: their heading `+E2` none, 0xFF) nor take an AI move (`0502AA`: none). Their keeper plays, their
   kickoffs are taken (the game's forced kick), tackles take the ball from them as usual.
+- **Infinite time** (`infinite_time`, Cheats; [src/cheats.cpp](src/cheats.cpp)): the match clock (`FF8C92`-`FF8C95`:
+  minutes, tens, units, the second's frames) never ticks: its tick (`078230`; another sport's `1E1EDE`) goes straight
+  to its drawing (`07828A`; `1E1FA6`). The match goes on till the player leaves it.
+- **Big heads** and **Giant ball** (`big_heads`, `giant_ball`, Cheats; [src/giants.cpp](src/giants.cpp)): only drawn
+  (the game plays as it does). As the graphics load, every soccer character's frame (type 4, `21E000`-`22A000`: 1,627
+  records, 1,497 with a head) is drawn whole, its head found (hair colours 13-14, the skin 9-12 joined to it within a
+  head's size, each row's eyes and mouth between) and made twice as big about the chin; every ball frame
+  (`21EAE0`-`21ED90`, types 0xC and 4: a 14-pixel ball) three times as big about its bottom. Cut into tiles (each
+  once: about 5,700 for the heads) in the graphics' empty first bank from tile `0100`. As the draw routine is about to
+  draw a character or the ball, the big picture's pieces go into the object list first (the list's first entries are
+  in front), placed, mirrored and coloured as `03C814` (a character's) or `03C6DE`/`03C67A` (the ball's) place theirs,
+  the object budget (`FF8C70`) charged; the game's own then go behind. The markers (`03C952`) are raised 20 pixels over
+  the big heads (the game's own drawn by the port then: `03CE22`/`03CE2A` a player's, `03CE32`/`03CE3A` the CPU's).
 - **Markers' arrows** (Soccer only, every mode; [src/markers.cpp](src/markers.cpp)): a player's arrow points the way
   his team scores (team 0 to the right, past x 0x500; team 1 to the left): co-op's player 2 "2P>". A player's character
   off the screen (the pitch is wider and taller) has his marker kept at the screen's edge nearest him, its arrow
@@ -80,7 +99,8 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   work RAM), the frame and the state.
 - `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the title as Kick Stars'. `select.cpp`: the game
   select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
-  CPU. `cheats.cpp`: the idle CPU team.
+  CPU. `cheats.cpp`: the idle CPU team, the clock stopped, the debug radar and menu. `giants.cpp`: big heads and a giant
+  ball (cheats drawn).
 - Not verified: what the select does once soccer is cleared (the cursor is kept on soccer: the board would move it
   to a sport left); the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
   frames do not reach Start.
@@ -110,6 +130,7 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `FF9152` | 0x400 | The sound queue: 16-byte entries (+0 code, +2, +4 words, +6 place: 0x10 the middle, +7, +8 long), write index `FF8AFA`, read index `FF8AFC` (`005F8C`) |
 | `FF8BE5`, `FF8BE2`, `FF8BDE` | bytes | Sounds taken if any is set (`005F78`; `006020` looks at the last two: the demonstrations' sound, a game played) |
 | `FF8C18` | byte | Music not taken (`005E90`) |
+| `FF8C92` | 4 bytes | The match clock: minutes, tens, units, the second's frames (2'00" is `02000000`; `078230` ticks it) |
 | `FF8BF2` | byte | The sport chosen: 0 soccer, 1 tennis, 2 basketball (also set by the attract mode). `0xBF2(a5)` |
 | `FF8BDB` | byte | The map is the sport's (else Capcom Sports Club's blue, 3). `0xBDB(a5)` |
 | `FF8B4E` | byte | Set (`st`) when the palette in video memory changed |
@@ -155,10 +176,13 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `064DFA`, `0654E6`, `065000` | Aiming, landing loose, bouncing loose. Hooked (co-op): not for a magnetized pass |
 | `03ED9C` | The kickoff's wait. Hooked (co-op): its forced kick into player 2's controls when he kicks off; the CPU's, player 2's own input let go |
 | `04AB28` | A character's frame (A6), its controls just copied (`04AADC` team 0, `04AB04` team 1). Hooked (co-op): team 1's cleared, but in the CPU's kickoff's wait |
-| `044DD4`, `044E78`, `04534E`, `0456BE`, `04571A`, `045A16`, `0451FC` | The team select: set up, layout, cursor moved, flag placed and sliding, cursor placed, countdown. Hooked (teams.cpp): 17 teams, two rows |
-| `046496` | The tournament drawn. Hooked: the player's team and seven of the other fifteen, in the port's table |
+| `044DD4`, `044E78`, `04534E`, `0456BE`, `04571A`, `045A16`, `0451FC` | The team select: set up, layout, cursor moved, flag placed and sliding, cursor placed, countdown. Hooked (teams.cpp): 18 teams, two rows |
+| `046496` | The tournament drawn. Hooked: the player's team and seven of the other sixteen, in the port's table |
 | `038F76`, `006472`, `00648C` | Team 1's kit chosen; the country voices. Hooked (countries.cpp): kit clashes; Portugal and the Netherlands "Kick Stars!" |
 | `078022` | The results' small flag. Hooked (flags.cpp): Portugal's and the Netherlands' |
+| `028D66` | Test mode's task waking. Hooked (the Debug menu command): the developers' test menu (`02ADC2`) |
+| `078230`, `1E1EDE` | The match clock's tick, each frame (`FF8C95` from `FF0AF2` each second, the digits borrowed; 0'00" time up; `FF0AF4` counts the seconds for the crowd's cheers), then drawn at `07828A`, `1E1FA6` (`07829C` a sound at 1'05"). 2'00" set at `0780E4` (3'00" when `FF8BF1`). Hooked (`infinite_time`): straight to its drawing |
+| `03C814` | A character's pieces (type 4 with A6 below the ball, `FFB5FE`; from `03C6DE`): a piece's palette not 4, 5 or E has the team's two added (`+6D` × 2), `+6` negative its own; mirrored (`+7`) x = `+34` - place - width, flipped. The giants' big heads are placed by it (giants.cpp) |
 | `03C14A` | The match's objects about to be drawn. Hooked (`debug_radar`): the debug switches' radar bit set |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
 | `001EA2` | Player 2 joining. Hooked (co-op): not |
@@ -208,7 +232,7 @@ A frame record: word piece count, word writer type, word, then (type 4) word cou
 | `1F6E0C` | The select screens' heading plate (object `354E` kind 1, palette 0x1B) |
 | `003692` | "GAME SELECT" text on the plate (object `354E`); the mode select's "MODE SELECT" is `0036A6` (tiles 20EC, 221B) |
 | `0034CC`, `003520` | Game select countdown digits (object `33DC`) |
-| `02F800`-`030100` | Debug menu text (OBJECT/SCROLL/BLOCK TEST, HIT MAKER, per sport); not the operator's test menu |
+| `02F202`-`030200` | The developers' test menu: its string table (`02F202`), TEST MENU (13 rows, `02F448`), its tests' texts (OBJECT/SCROLL/BLOCK TEST, HIT MAKER, per sport); the operator's are at `02DAFC` on |
 
 Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "CLEAR!" letters `2950`-`295A` (palette
 `1A`), title logo `62BB`-`6420`, title characters `57D3`-`582A`.
@@ -417,6 +441,12 @@ Sounds:
 - **Who writes something**: `--cpu interp --watch-writes LOW-HIGH` with `CPS2RECOMP_WATCH_REPORTS=100000000` (the
   default 2,000 reports are used up by the start's memory test). Object RAM is `700000`-`70FFFF`: watching it for a
   tile number found the frame writer.
+- **A clock**: three dumps a second apart, the bytes falling by one each time; the clock's seconds digit then the
+  code that reads the block (`lea 0xC92(a5)`). `--watch-writes` (the interpreter) stops with Soccer only on (a port
+  hook's call: "instruction FFFF at FEDCBA"), so the listing was searched instead.
+- **A frame record's pictures**: the records walk one after another (type 4: 12 bytes and 4 a piece; type 0xC: 12 and
+  2 a tile), and one is told apart by its pieces' tiles adding up to its first word. Drawn whole from the graphics (the
+  `Game::graphics` buffer) they show what each colour is (a soccer character: hair 13-14, skin 9-12).
 - **What draws an object**: from its tile in `.objects`, the frame record in `work/csclub/program.bin.data` (the
   program as data reads see it), the RAM long that points at the record (the slot's `+12`), the routine that loads it.
   A hook on `03C552` printing A6's slot (`+30`, `+03`, `+12`) lists every object drawn in a frame.

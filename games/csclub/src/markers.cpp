@@ -27,19 +27,40 @@ namespace {
     // (a character's height above his feet, for the screen's bottom)
     constexpr int kCharacterHeight = 48;
     constexpr uint16_t kMirrored = 0x20, kThreeAcross = 0x200;
+    // (Big heads, giants.cpp: the marker raised over the big head)
+    constexpr int kBigHeadsLift = 20;
+
+    // The game's own marker (03C952-03C9B0), raised: team 0's "1P" or "COM", team 1's "2P" or "COM", by whether a
+    // player plays the team
+    void GameMarker(M68K &c, uint32_t who, int x, int y) {
+        const uint8_t team = Ram8(who + kChrTeam) ? 1 : 0;
+        const bool played = (Ram8(kPlayersIn) & (1u << team)) != 0;
+        const uint32_t table = team ? (played ? kMarkerTwo : kMarkerCom) : (played ? kMarkerOne : kMarkerComZero);
+        PutPiece(c, x, y, ProgramWord(table + Ram16(kMarkerFrame)), static_cast<uint16_t>(kThreeAcross | kMarkerPalette),
+                 false);
+    }
 
     // 03C952, a controlled character's marker (A6 the character, A4 the object list; the budget taken already: 03C938)
     bool Marker(M68K &c) {
-        if (!SoccerOnly()) {
-            return false;
-        }
         const uint32_t who = c.a[6] & 0xFFFFFF;
+        const int lift = FeatureOn("big_heads") ? kBigHeadsLift : 0;
+        const auto game = [&](int x, int y) {
+            if (lift == 0) {
+                return false; // (the game's)
+            }
+            GameMarker(c, who, x, y);
+            Return(c);
+            return true;
+        };
         const uint8_t team = Ram8(who + kChrTeam), controller = Ram8(who + kChrController);
         const bool coopTwo = CoopActive() && team == 0 && controller == 2;
         const bool player = controller != 0 && team <= 1 && (Ram8(kPlayersIn) & (1u << team)) != 0;
         // (where the game puts it, in the list's places, and where the character is on the screen)
         const int sx = static_cast<int16_t>(Ram16(who + kObjScreenX)), sy = static_cast<int16_t>(Ram16(who + kObjScreenY));
-        const int x = sx - kMarkerLeft, y = 0x100 - sy - kMarkerAbove;
+        const int x = sx - kMarkerLeft, y = 0x100 - sy - kMarkerAbove - lift;
+        if (!SoccerOnly()) {
+            return game(x, y);
+        }
         const int across = sx - kScreenLeft, feet = 0x100 - sy - kScreenTop;
         const bool offLeft = across < 0, offRight = across >= kScreenWidth;
         const bool off = offLeft || offRight || feet < 0 || feet - kCharacterHeight >= kScreenHeight;
@@ -49,7 +70,7 @@ namespace {
         // to the left); off it, towards him past the edge (above or below only, the way his team scores)
         const bool arrowLeft = offLeft || (!offRight && team == 1);
         if (!player || (!off && arrowLeft == two && !coopTwo)) {
-            return false; // (the game's: the CPU's "COM", or a player's as it is)
+            return game(x, y); // (the game's: the CPU's "COM", or a player's as it is)
         }
         const uint16_t tile = ProgramWord((two ? kMarkerTwo : kMarkerOne) + Ram16(kMarkerFrame));
         const uint16_t palette = coopTwo ? kMarkerTwoPalette : kMarkerPalette;

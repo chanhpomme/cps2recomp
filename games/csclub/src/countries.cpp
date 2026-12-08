@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Chanh Allaux
 //
-// Capcom Sports Club, Soccer only: the countries the 17-team select adds (teams.cpp) that the game has no colours for.
+// Capcom Sports Club, Soccer only: the countries the 18-team select adds (teams.cpp) that the game has no colours for.
 // The sports' list has 23 countries; soccer plays 8 (and STAR), and of the others some are grey (placeholders): China,
 // and Russia and Canada, which the soccer game never plays and the port makes over as Portugal and the Netherlands.
 //
 // Their kits (the match's palettes) and portraits (the shared drawing's) are Spain's made over: China's red and yellow
 // as Spain's, with Korea's skin and hair; Portugal's red with green (Spain's yellow made green) and dark hair; the
-// Netherlands' orange (Spain's red made orange) with white, and fair hair. Their team types and strengths (the
+// Netherlands' orange (Spain's red made orange) with white, and fair hair; the UK's (grey too: its flag, name and voice
+// the game's) white with navy, and brown hair. Their team types and strengths (the
 // tournament's other results) are given too, and Portugal and the Netherlands, who have no voice, say "Kick Stars!".
 // Their flags and names are drawn by the port (flags.cpp).
 //
@@ -57,7 +58,7 @@ namespace {
     }
 
     // How each new country is made from Spain's colours
-    enum class Made { China, Portugal, Netherlands };
+    enum class Made { China, Portugal, Netherlands, UnitedKingdom };
     uint16_t Kit(Made made, uint16_t c) {
         switch (made) {
         case Made::China: return c;
@@ -67,15 +68,22 @@ namespace {
                 return Rgb(R(c), R(c) / 2 + G(c) / 2, B(c) / 3);
             }
             return Yellow(c) ? Rgb(G(c), G(c), G(c)) : c;
+        case Made::UnitedKingdom:
+            // (white shirts, Spain's reds made greys; navy shorts, its yellow made navy)
+            if (Red(c)) {
+                return Rgb(std::min(15, R(c) + 2), std::min(15, R(c) + 2), std::min(15, R(c) + 2));
+            }
+            return Yellow(c) ? Rgb(G(c) / 8, G(c) / 5, G(c) / 2 + 2) : c;
         }
         return c;
     }
     // The portraits' skin and hair (Spain's, by its colours), as each new country has them
     constexpr uint16_t kSpainSkin[] = {0x853, 0xB75, 0xEA8, 0xFCB, 0xFFD};
     constexpr uint16_t kSpainHair[] = {0x842, 0xB42, 0xD63, 0xF95};
-    constexpr uint16_t kHairs[3][4] = {{0x222, 0x333, 0x555, 0x776},  // China (Korea's)
+    constexpr uint16_t kHairs[4][4] = {{0x222, 0x333, 0x555, 0x776},  // China (Korea's)
                                        {0x321, 0x432, 0x543, 0x765},  // Portugal, dark
-                                       {0x960, 0xCA2, 0xEC4, 0xFE8}}; // the Netherlands, fair
+                                       {0x960, 0xCA2, 0xEC4, 0xFE8},  // the Netherlands, fair
+                                       {0x531, 0x742, 0x963, 0xB85}}; // the UK, brown
     constexpr uint16_t kAsianSkin[] = {0x953, 0xB74, 0xD96, 0xFC8, 0xFEB}; // (Korea's)
     // (the portraits' shirt colours, Spain's: its reds and its yellow trim; the rest, skin and cheeks, stay)
     constexpr uint16_t kSpainShirt[] = {0x844, 0xB55, 0xF66, 0xB34, 0xF69, 0xF9C, 0xA70, 0xEE0, 0xCB0};
@@ -123,6 +131,7 @@ namespace {
             {kChina, Made::China, kTypeDefensive, {0x00, 0x04, 0x00, 0x01}},
             {kPortugal, Made::Portugal, kTypeBalanced, {0x00, 0x06, 0x00, 0x03}},
             {kNetherlands, Made::Netherlands, kTypeOffensive, {0x00, 0x06, 0x00, 0x03}},
+            {kUnitedKingdom, Made::UnitedKingdom, kTypeBalancedOther, {0x00, 0x05, 0x00, 0x03}},
         };
         for (const New &one : made) {
             const Made how = one.made;

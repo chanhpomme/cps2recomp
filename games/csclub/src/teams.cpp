@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Chanh Allaux
 //
-// Capcom Sports Club, Soccer only: 17 teams to choose from. The team select's bottom row is the game's own nine (its eight
-// and STAR, always there: the layout the game has once STAR is unlocked); a row above it has eight more, of the
-// countries the game knows (the sports' list): Portugal and the Netherlands (made by the port: countries.cpp), the USA,
-// China, Korea, Taiwan, Singapore and Australia. Left and right go along a row, up and down from one to the other; the
+// Capcom Sports Club, Soccer only: 18 teams to choose from. The team select's bottom row is the game's own nine (its eight
+// and STAR, always there: the layout the game has once STAR is unlocked); a row above it has nine more, of the
+// countries the game knows (the sports' list): Portugal and the Netherlands (made by the port: countries.cpp), the UK,
+// the USA, China, Korea, Taiwan, Singapore and Australia. Left and right go along a row, up and down from one to the other; the
 // team shown over the flags (its portrait, name and type) and the countdown move up to make room.
 //
-// Slots (a flag's place; B50[slot] its country): 0-7 the game's eight, 8 STAR, 9 the bonus match's STAR (no flag), 10-17
-// the new row. The 1P tournament keeps its eight teams: the player's and seven drawn from the other fifteen (STAR not
+// Slots (a flag's place; B50[slot] its country): 0-7 the game's eight, 8 STAR, 9 the bonus match's STAR (no flag), 10-18
+// the new row. The 1P tournament keeps its eight teams: the player's and seven drawn from the other sixteen (STAR not
 // among them), in a table of its own the game is pointed at, as it does itself for STAR (B54).
 #include "parts.h"
 #include "state.h"
@@ -19,13 +19,14 @@
 namespace cps2recomp::csclub {
 
 namespace {
-    constexpr int kSlots = 18, kStarSlot = 8, kBonusSlot = 9, kNewSlots = 10, kRow = 8;
-    // (the rows: the bottom one by its flags' places, left to right; the top one)
-    constexpr int kBottom[] = {0, 1, 2, 3, kStarSlot, 4, 5, 6, 7};
-    constexpr int kTop[] = {10, 11, 12, 13, 14, 15, 16, 17};
+    constexpr int kSlots = 19, kStarSlot = 8, kBonusSlot = 9, kNewSlots = 10, kRow = 9, kTournamentTeams = 8;
+    // (the rows, by their flags' places, left to right: nine each, the bottom one's STAR in the middle)
+    constexpr int kBottom[kRow] = {0, 1, 2, 3, kStarSlot, 4, 5, 6, 7};
+    constexpr int kTop[kRow] = {10, 11, 18, 12, 13, 14, 15, 16, 17};
     // (the new row's countries: Portugal and the Netherlands in two the soccer game never plays, given their colours,
     // flags and names by countries.cpp)
-    constexpr uint8_t kNewCountries[kRow] = {kPortugal, kNetherlands, kUsa, kChina, kKorea, kTaiwan, kSingapore, kAustralia};
+    constexpr uint8_t kNewCountries[kSlots - kNewSlots] = {kPortugal, kNetherlands, kUsa,       kChina,    kKorea,
+                                                           kTaiwan,   kSingapore,   kAustralia, kUnitedKingdom};
     // (how much higher the top row is, and the team shown over the flags with it)
     constexpr int kRowHeight = 0x1C, kHeadingRight = 12;
     // The port's tables, in the program ROM's unused end: every slot's country, the tournament's, the layout
@@ -44,7 +45,7 @@ namespace {
     bool Ours(uint32_t table) {
         return table >= kPortTables && table < kPortTables + 0x100;
     }
-    // The 17-team layout is the team select's now
+    // The 18-team layout is the team select's now
     bool LayoutOn() {
         return SoccerOnly() && (Ram32(kTeamLayout) & 0xFFFFFF) == kLayout;
     }
@@ -60,7 +61,13 @@ namespace {
     }
     int FlagX(int slot) {
         if (slot >= kNewSlots) {
-            return static_cast<int16_t>(ProgramWord(kFlagsEight + static_cast<uint32_t>(slot - kNewSlots) * 2));
+            // (the top row's places as the bottom row's, the nine-flag layout's: 45708, in order)
+            int at = 0;
+            for (int n = 0; n < kRow; n++) {
+                at = kTop[n] == slot ? n : at;
+            }
+            const int place = at < 4 ? at : at == 4 ? 8 : at - 1;
+            return static_cast<int16_t>(ProgramWord(kFlagsNine + static_cast<uint32_t>(place) * 2));
         }
         return static_cast<int16_t>(ProgramWord(kFlagsNine + static_cast<uint32_t>(slot) * 2));
     }
@@ -129,7 +136,7 @@ namespace {
         const uint8_t pressed = Ram8(player + 1);
         const int slot = Ram8(player + 4);
         const int *row = Row(slot) ? kTop : kBottom;
-        const int count = Row(slot) ? kRow : kRow + 1;
+        const int count = kRow;
         int at = 0;
         for (int n = 0; n < count; n++) {
             at = row[n] == slot ? n : at;
@@ -141,7 +148,7 @@ namespace {
             to = row[(at + count - 1) % count];
         } else if ((pressed & kStickUp && !Row(slot)) || (pressed & kStickDown && Row(slot))) {
             const int *other = Row(slot) ? kBottom : kTop;
-            const int others = Row(slot) ? kRow + 1 : kRow;
+            const int others = kRow;
             int best = 0;
             for (int n = 1; n < others; n++) {
                 best = std::abs(FlagX(other[n]) - FlagX(slot)) < std::abs(FlagX(other[best]) - FlagX(slot)) ? n : best;
@@ -199,7 +206,7 @@ namespace {
         return false;
     }
 
-    // 046496, the 1P tournament drawn: its eight teams the player's and seven of the other fifteen (not STAR), by the
+    // 046496, the 1P tournament drawn: its eight teams the player's and seven of the other sixteen (not STAR), by the
     // game's random numbers (FF8C90: x 5 + 0x3711, as 01183A), in the port's table; the player's slot its place there
     bool TournamentDraw(M68K &) {
         if (!SoccerOnly() || (Ram32(kSlotCountry) & 0xFFFFFF) != kAllSlots) {
@@ -214,7 +221,7 @@ namespace {
             }
         }
         g_mem.tournament[0] = SlotCountry(chosen);
-        for (int n = 1; n < kRow; n++) {
+        for (int n = 1; n < kTournamentTeams; n++) {
             uint16_t random = Ram16(kRandom);
             random = static_cast<uint16_t>(random * 5 + 0x3711);
             SetRam16(kRandom, random);
