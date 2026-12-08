@@ -113,6 +113,10 @@ struct Game {
     void (*beforeFrame)(Machine &machine) = nullptr; // with the players' input set, before the game runs a frame
     void (*frame)(Machine &machine) = nullptr;       // after every frame the game ran
     void (*state)(Archive &ar) = nullptr;            // the game sources' own state, for save states
+    // The graphics ROMs as loaded (RomSet::graphics, `size` bytes), once, after RegisterGame and before the first frame
+    // is drawn: for game sources that add tiles of their own where the board has none (the space before a set's
+    // graphics that start past 0, game.cfg's "@ADDRESS"). Written in place, never resized; the same on every machine
+    void (*graphics)(uint8_t *graphics, size_t size) = nullptr;
     // For a game whose sources can ask for a wider picture (video.h, Video::wide): how many columns the
     // widest will have with the player's choices as they are, so that the window starts in its shape
     int (*widestPicture)() = nullptr;
