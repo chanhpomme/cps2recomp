@@ -96,6 +96,7 @@ void RegisterGame() {
     RegisterAttract();
     RegisterSelect();
     RegisterCoop();
+    RegisterCheats();
     game.beforeFrame = BeforeFrame;
     game.frame = Frame;
     game.state = State;

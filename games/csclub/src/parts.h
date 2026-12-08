@@ -11,6 +11,7 @@
 //   attract.cpp the attract mode, soccer alone
 //   select.cpp  the game select run unseen, and the mode select (its third entry, 2P VS CPU)
 //   coop.cpp    2P VS CPU: two players on one team against the CPU
+//   cheats.cpp  cheats (the CPU team idle)
 #pragma once
 
 #include "csclub.h"
@@ -60,6 +61,9 @@ void SelectFrame();
 void SelectState(Archive &ar);
 // From Start on the title to the mode select, run unseen
 bool SelectSkipping();
+
+// cheats.cpp
+void RegisterCheats();
 
 // coop.cpp
 void RegisterCoop();

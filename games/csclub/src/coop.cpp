@@ -13,7 +13,7 @@
 // - A CPU teammate who gets the ball is taken by the player who last had it; the keeper holding it, by the player nearer
 //   him, who goes back to his own as the keeper lets it go.
 // - Kickoffs: the first of each match alternates, player 1 first; after a goal, the player who did not last have the
-//   ball kicks off.
+//   ball kicks off (from field player 4), and the other receives its pass (on 3).
 // - A pass (ground or lob) to the other player is magnetized: at the pass's speed it turns towards the receiver, as far
 //   as 4 degrees a frame and 90 in all, for 3 seconds at most, and only the receiver among his team catches it;
 //   opponents intercept it as usual. Past those, or the receiver tackled, it is a loose ball. Should the receiver switch
@@ -40,6 +40,7 @@ namespace {
         int8_t keeperBy = kNone;                 // the player on the keeper while he holds the ball
         int8_t keeperBefore = kNone;             // ... and his character before
         int8_t kicker = kNone;                   // the player taking this kickoff
+        bool kickoffSetUp = false;               // a kickoff set up (mode 0xC) and not taken yet
         int16_t matches = 0;                     // matches started (the first kickoff's turn)
         bool switchHeld[kPlayers] = {};
         bool switchPressed[kPlayers] = {};
@@ -121,6 +122,12 @@ namespace {
         SetRam8(kBall + kBallHeld, 0);
         SetRam32(kBall + kBallGravity, kBallLooseGravity);
         g_mem.homing = false;
+    }
+
+    // The CPU's kickoff's wait (team 1 kicking): its kicker's controls are player 2's copy (C9A), where the game forces
+    // its kick (03EDAC)
+    bool CpuKickoffWait() {
+        return Ram16(kMatchMode) == kModeKickoffWait && Ram8(kKickTeam) == 1;
     }
 
     // Team 0's controllers as the players have them
@@ -232,7 +239,15 @@ namespace {
             g_mem.keeperBy = kNone;
             g_mem.homing = false;
         }
-        const bool waiting = mode == kModeKickoffWait && Ram8(kKickPhase) == 0 && Ram8(kKickTaken) == 0;
+        // (mode 0x10 is a kickoff's wait only after its set up, 0xC: a goal's is 0x10 too. Once the kick is taken the
+        // game clears its flag, DAD, and the kicker's player, DA5, the frame after, 03EDBE: done till the next set up)
+        if (mode == kModeKickoffSetUp) {
+            g_mem.kickoffSetUp = true;
+        } else if (mode == kModePlay || (g_mem.kicker != kNone && Ram8(kKickTaken) != 0)) {
+            g_mem.kickoffSetUp = false;
+        }
+        const bool waiting =
+            mode == kModeKickoffWait && g_mem.kickoffSetUp && Ram8(kKickPhase) == 0 && Ram8(kKickTaken) == 0;
         if (!waiting) {
             g_mem.kicker = kNone;
             return;
@@ -241,18 +256,20 @@ namespace {
             const bool ours = Ram8(kKickTeam) == 0;
             int kicker = 1 - g_mem.lastHolder;
             if (g_mem.newMatch) {
-                kicker = g_mem.matches % 2;
-                g_mem.matches++;
+                // (the turn counted only for a kickoff of ours)
                 g_mem.newMatch = false;
+                if (ours) {
+                    kicker = g_mem.matches % 2;
+                    g_mem.matches++;
+                }
             }
             if (!ours) {
                 return;
             }
             g_mem.kicker = static_cast<int8_t>(kicker);
+            // (the other player on the one the kickoff's pass goes to)
             g_mem.human[kicker] = kKicker;
-            if (g_mem.human[1 - kicker] < 1 || g_mem.human[1 - kicker] == kKicker) {
-                g_mem.human[1 - kicker] = kKicker - 1;
-            }
+            g_mem.human[1 - kicker] = kKicker - 1;
             g_mem.lastHolder = static_cast<int8_t>(kicker);
         }
         // (only the kicker's controls pass during the wait: 03ED96)
@@ -413,10 +430,27 @@ namespace {
         return false;
     }
 
-    // 03ED9C, the kickoff's wait: forced at its end into the kicker's controls (the game forces player 1's)
+    // 03ED9C, the kickoff's wait: forced at its end into the kicker's controls (the game forces player 1's). The CPU's:
+    // player 2's controls, copied for its kicker (03ED96: the kicking player's), let go (the game's forced kick only)
     bool KickoffWait(M68K &) {
-        if (Active() && g_mem.kicker == 1 && Ram8(kKickTaken) == 0 && Ram16(kKickWait) == 1) {
+        if (!Active()) {
+            return false;
+        }
+        if (CpuKickoffWait()) {
+            SetRam8(kControlsP2Copy, 0);
+        } else if (g_mem.kicker == 1 && Ram8(kKickTaken) == 0 && Ram16(kKickWait) == 1) {
             SetRam8(kControlsP2Copy, kButton2);
+        }
+        return false;
+    }
+
+    // 04AB28, a character's frame, its controls (+5E, +5F) just copied by its +02 (04AB04): team 1's "COM" character has
+    // +02 2, which in a one-player game reads nothing (FF8BDB without player 2's bit); here player 2's controls pass,
+    // and would reach him. Team 1 gets none, but for the CPU's kickoff (the game's forced kick)
+    bool CharacterFrame(M68K &c) {
+        const uint32_t who = c.a[6] & 0xFFFFFF;
+        if (who >= kTeam1 && who < kTeam1 + kTeamSize * kCharSize && Active() && !CpuKickoffWait()) {
+            SetRam16(who + kChrControls, 0);
         }
         return false;
     }
@@ -515,6 +549,7 @@ void RegisterCoop() {
     AddHook(HookAt(kTeam0Switches), "Team0Switches", Team0Switches);
     AddHook(HookAt(kTeam0Switched), "Team0Switched", Team0Switched);
     AddHook(HookAt(kKickoffWaitControls), "KickoffWait", KickoffWait);
+    AddHook(HookAt(kCharacterFrame), "CharacterFrame", CharacterFrame);
     AddHook(HookAt(kJoinPlayer2), "JoinPlayer2", JoinPlayer2);
     AddHook(HookAt(kMarker), "Marker", Marker);
 }

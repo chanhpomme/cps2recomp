@@ -27,17 +27,27 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   volleys (B1) and switches (the fourth button: the teammate in the direction held, a 90-degree cone, else the one
   nearest the ball). A CPU teammate who gets the ball goes to the player who last had it; the keeper holding it, to the
   player nearer him. Kickoffs: the first of each match alternates (player 1 first), after a goal the player who did not
-  last have the ball. A pass (ground or lob) to the other player is magnetized: at the pass's own speed (kept), turning
+  last have the ball; the kicker on field player 4, the other player on 3 (the kickoff's pass goes to him). A pass (ground or lob) to the other player is magnetized: at the pass's own speed (kept), turning
   at most 4 degrees a frame and 90 in all, 3 seconds at most, only the receiver of his team catching it, opponents
   intercepting as usual; past those, or the receiver tackled, loose. Markers: "1P" red, "2P" yellow (palette 0x17, palette
   8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
+- **Idle CPU team** (`idle_cpu`, Cheats; [src/cheats.cpp](src/cheats.cpp)): in play (mode 0x14) the field players of
+  the team no human plays (its bit not in `FF8BDC`: the opponents of 1P PLAY and of 2P VS CPU; none in 2P VS) neither
+  run (`04FF94`: their heading `+E2` none, 0xFF) nor take an AI move (`0502AA`: none). Their keeper plays, their
+  kickoffs are taken (the game's forced kick), tackles take the ball from them as usual.
 - The buttons: Shoot | Pass | Tackle | Switch (game.cfg); the fourth is the port's (the game never reads it).
 - Checked: the mode select's three panels and cursor (round both ways), co-op matches with made-up play for both
   players (six 20,000-frame movies: 47 magnetized passes, 41 caught by their receiver, 4 volleyed, 1 loose at 90
   degrees; the control rules held on every frame of play), Switch's directions, `check-rollback`, and a rollback test
   over 9,000 frames of a co-op movie (straight and rolled back identical); the attract mode in Soccer only over 16,000
   frames (shots: three loops of soccer, the demonstrations on different pitches), rolled back over 15,000 frames with
-  made-up controls (1,082 rollbacks, identical). Not done: cheats, board options, other modes,
+  made-up controls (1,082 rollbacks, identical). Co-op's kickoffs (after a first try by hand: the players swapped
+  characters as the kick was taken) logged frame by frame over the six movies: 69 kickoffs, the kicker on 4 and the
+  receiver on 3 till play, no swap, the controllers always the players'; rolled back over 9,000 frames of two of them
+  (identical). The idle CPU team over the six movies: the CPU's field players still all through play (positions
+  unchanged over 2,000 frames), a player put next to the CPU's holder takes the ball with a slide tackle, the CPU's
+  only passes its keeper's, a goal (put in by a test hook) followed by the CPU's kickoff (forced after its wait, to its
+  player 3, who then stands); rolled back over 9,000 frames of two movies, with and without it (identical). Not done: cheats, board options, other modes,
   README; `check-online` not run.
 
 ## The sources
@@ -48,7 +58,7 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   work RAM), the frame and the state.
 - `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the title as Kick Stars'. `select.cpp`: the game
   select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
-  CPU.
+  CPU. `cheats.cpp`: the idle CPU team.
 - Not verified: what the select does once soccer is cleared (the cursor is kept on soccer: the board would move it
   to a sport left); the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
   frames do not reach Start.
@@ -121,7 +131,9 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `03E3FA` | A character touching the ball. Hooked (co-op): only the receiver of his team catches a magnetized pass |
 | `06467A` | The ball each frame. Hooked (co-op): the magnetized pass turned (integers: cos/sin of 4° as 16.16) |
 | `064DFA`, `0654E6`, `065000` | Aiming, landing loose, bouncing loose. Hooked (co-op): not for a magnetized pass |
-| `03ED9C` | The kickoff's wait. Hooked (co-op): its forced kick into player 2's controls when he kicks off |
+| `03ED9C` | The kickoff's wait. Hooked (co-op): its forced kick into player 2's controls when he kicks off; the CPU's, player 2's own input let go |
+| `04AB28` | A character's frame (A6), its controls just copied (`04AADC` team 0, `04AB04` team 1). Hooked (co-op): team 1's cleared, but in the CPU's kickoff's wait |
+| `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
 | `001EA2` | Player 2 joining. Hooked (co-op): not |
 | `03C952` | A marker. Hooked (co-op): player 2's on team 0 "2P" in palette 0x17 |
 | `0026E4` | The select task's step (`+0x10`): 0 `002700` game select set up (hooked: `SelectSetUp`, the unseen run begins), 4 `00295A` game select, 8 `002B12` a sport chosen, 0xC `002B96` mode select set up, 0x10 `002C60` mode select, 0x14 `002D22` |
@@ -220,6 +232,11 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   (0 up, 2 right), `+0A`/`+0C`/`+0E` state, action, sub-step, `+20` x, `+24` z, `+28` y (16.16), `+34`/`+36` screen,
   `+38`/`+40`/`+48` velocities, `+5E`/`+5F` controls now/before, `+6F` new presses, `+6B` has the ball, `+6C` kick type,
   `+6D` team, `+89` marked as the pass target, `+8D` kick kind, `+90` animation.
+- **Team 1's "COM" character in co-op**: it has `+02` 2, so its controls are `C9A`, player 2's copy: nothing in 1P
+  (`BDB` without bit 1), but co-op lets player 2's controls pass, and they reached him (a CPU holder passed on player
+  2's B2). The port clears team 1's `+5E` at `04AB28` (each character's frame, after the copy at `04AB04`), but for the
+  CPU's kickoff: the game kicks it by forcing 0x20 into `C9A` at the wait's end (`03EDAC`, `C98` + `CAF` x 2), where
+  player 2's own input (copied for the kicking player, `03ED96`) is let go first (`03ED9C`).
 - **Human or CPU**: a character is played by a human when its team's bit (`+6D`) is in `BDC` and `+02` ≠ 0
   (`04AD8E`-`04ADA4`); else the AI (`04ADD2`; a team with no human `04AE08`: scripts by `05019E`/`05014C`, run by
   `0502AA`, jump table `0502CE`, chosen by tactic `+A2`, role `+05`, situation `+BB` from `05A73A`/`05B0CA`). Every
@@ -256,7 +273,11 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   (`04E79C` → `04C3C6`, `DAD` = 1 at `04E7D6`). During the wait (`03ED20`) `C98`/`C9A` are cleared each frame and only
   player `DA5`'s controls copied back (`03ED96`); the kicker kicks on any new button (`04E776`); after 0x78 frames
   (`FF070C`) 0x20 is forced into `C98` + `CAF` × 2 (`03EDAC`). All characters `+0A` 4 while waiting. Who kicks off:
-  `CAF` (`C00`-1 at first, `0393B4`; a goal: the team scored on, `03B526`/`03B534`).
+  `CAF` (`C00`-1 at first, `0393B4`; a goal: the team scored on, `03B526`/`03B534`). The kick taken (`DAD` 1), the
+  next frame `03EDBE` clears `DA5`, `DAD` and the mode's step (`FF8002`), and play (0x14) begins at once. A goal's
+  celebration is mode 0x10 too, with `DA6` 0 and `DAD` 0 (as a kickoff's wait looks): a kickoff's wait is told by the
+  set up (0xC) before it. Writing `DA5` during a goal's 0x10 hangs the game (a loop that never ends: found by the port's
+  first co-op, which took it for a kickoff).
 - **Goals**: ball routine `065262` (x > 0x500: team 0 scores, `DA3` 2) and `06528C` (x < 0x100: team 1, `DA3` 1), with
   0x122 ≤ y ≤ 0x1BE, z < 0x34, mode 0x14. Scores: words `FF8CB4` (team 0), `FF8CBA` (team 1). `03F29E` starts the goal's
   sequence. The 1P ladder: `FF8C9C` counts wins (`0396C8`); above 3 `039940` (the ending?); the field alternates with it.

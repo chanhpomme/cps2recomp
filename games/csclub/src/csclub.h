@@ -224,6 +224,8 @@ constexpr uint32_t kPlayersIn = 0xFF8BDC, kControlsIn = 0xFF8BDB, kTwoPlayers = 
 constexpr uint32_t kControlsP1 = 0xFF8B32, kControlsP2 = 0xFF8B34; // now, before; bits 0-3 right left down up, 4-6 B1-B3
 constexpr uint8_t kStickRight = 1, kStickLeft = 2, kStickDown = 4, kStickUp = 8, kButton2 = 0x20, kButton3 = 0x40;
 constexpr uint32_t kControlsCopy = 0x03920C; // into FF8C98/FF8C9A, each character's +5E by its +02
+// Each character's frame (A6), team 0's then team 1's (04AADC, 04AB04: +5E/+5F the word at FF8C96 + 2 x +02, then here)
+constexpr uint32_t kCharacterFrame = 0x04AB28, kChrControls = 0x5E;
 constexpr uint32_t kControlsP1Copy = 0xFF8C98, kControlsP2Copy = 0xFF8C9A;
 // The switching task, team 0's turn: its controls word FF0A60 (P1's), then 049C96 with A6 = FFB70E; back at 049BA6
 constexpr uint32_t kTeam0Switches = 0x049B9E, kTeam0Switched = 0x049BA6, kSwitchControls = 0xFF0A60;
@@ -231,6 +233,11 @@ constexpr uint32_t kTeam0Switches = 0x049B9E, kTeam0Switched = 0x049BA6, kSwitch
 // passer's teammates (03E3FA); refused by its way out, an rts (03E1EC)
 constexpr uint32_t kBallTouch = 0x03E3FA, kBallTouchNone = 0x03E1EC;
 constexpr uint32_t kBallMoves = 0x06467A; // the ball each frame
+// The AI of a character no human plays (from its action's handlers, 04ADD2 and on): 04FF94 its heading where it runs (+E2;
+// 0xFF none: it stands, 04FF86), for every team; 0502AA its script's next move (pass, shoot, tackle: the jump table at
+// 0502CE), for a team no human plays (04AE08: its bit not in FF8BDC). +05 the role (0 the keeper, his own at 05062E)
+constexpr uint32_t kAiHeading = 0x04FF94, kAiScript = 0x0502AA;
+constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
 // Player 2's credit and Start while a game is played: joins, or a challenger (001EA2; on at 001EAE without it)
 constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
 // The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
