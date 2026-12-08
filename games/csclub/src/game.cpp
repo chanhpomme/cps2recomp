@@ -40,7 +40,42 @@ void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool bu
     c.a[4] += 8;
 }
 
+void ReadTile(const uint8_t *graphics, uint32_t tile, uint8_t pixels[16][16]) {
+    for (int row = 0; row < 16; row++) {
+        for (int half = 0; half < 2; half++) {
+            const uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
+            for (int k = 0; k < 8; k++) {
+                const int s = 7 - k;
+                pixels[row][half * 8 + k] = static_cast<uint8_t>(((at[0] >> s) & 1) | (((at[1] >> s) & 1) << 1) |
+                                                                 (((at[2] >> s) & 1) << 2) | (((at[3] >> s) & 1) << 3));
+            }
+        }
+    }
+}
+
+void WriteTile(uint8_t *graphics, uint32_t tile, const uint8_t pixels[16][16]) {
+    for (int row = 0; row < 16; row++) {
+        for (int half = 0; half < 2; half++) {
+            uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
+            at[0] = at[1] = at[2] = at[3] = 0;
+            for (int k = 0; k < 8; k++) {
+                const uint8_t v = pixels[row][half * 8 + k];
+                for (int bit = 0; bit < 4; bit++) {
+                    at[bit] = static_cast<uint8_t>(at[bit] | (((v >> bit) & 1) << (7 - k)));
+                }
+            }
+        }
+    }
+}
+
 namespace {
+    // The graphics as loaded: the port's own tiles (where the board has none)
+    void MakeGraphics(uint8_t *graphics, size_t size) {
+        MakeCoopLabel(graphics, size);
+        MakeCountryTiles(graphics, size);
+        MakePlateTiles(graphics, size);
+    }
+
     // 03C552, an object about to be drawn: each part says what it makes of it. One not drawn leaves by the routine's
     // own way out for an object not shown (03C5A2, an rts).
     bool DrawObject(M68K &c) {
@@ -48,7 +83,7 @@ namespace {
             return false;
         }
         const uint32_t obj = c.a[6] & 0xFFFFFF;
-        for (Drawn (*part)(M68K &, uint32_t) : {TitleObject, SelectObject, CoopObject}) {
+        for (Drawn (*part)(M68K &, uint32_t) : {TitleObject, SelectObject, CoopObject, TeamsObject, FlagsObject}) {
             if (part(c, obj) == Drawn::Hidden) {
                 Return(c);
                 return true;
@@ -64,6 +99,8 @@ namespace {
 
     void BeforeFrame(Machine &machine) {
         CoopBeforeFrame(machine.players);
+        CountriesBeforeFrame();
+        TeamsBeforeFrame();
     }
 
     void Frame(Machine &) {
@@ -77,6 +114,7 @@ namespace {
         TitleState(ar);
         SelectState(ar);
         CoopState(ar);
+        TeamsState(ar);
     }
 } // namespace
 
@@ -88,7 +126,8 @@ void RegisterGame() {
     game.features.push_back({"soccer_only", "Game", "Soccer only",
                              "Kick Stars alone: the title is Kick Stars' (its logo, on the green background), the attract "
                              "mode shows soccer only, Start goes straight to the mode select, which adds 2P VS CPU (two "
-                             "players on one team). Off: all three sports, as the board has them.",
+                             "players on one team), and 17 teams to choose (STAR, Portugal, the Netherlands, the USA, "
+                             "China, Korea, Taiwan, Singapore, Australia). Off: all three sports, as the board has them.",
                              kFeatureEnhanced});
     AddHook(HookAt(kDrawObject), "DrawObject", DrawObject);
     AddHook(HookAt(kLoadObjectPalettes), "LoadObjectPalettes", LoadObjectPalettes);
@@ -98,10 +137,13 @@ void RegisterGame() {
     RegisterCoop();
     RegisterCheats();
     RegisterMarkers();
+    RegisterTeams();
+    RegisterCountries();
+    RegisterFlags();
     game.beforeFrame = BeforeFrame;
     game.frame = Frame;
     game.state = State;
-    game.graphics = MakeCoopLabel;
+    game.graphics = MakeGraphics;
 }
 
 } // namespace cps2recomp

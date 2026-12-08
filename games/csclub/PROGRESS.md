@@ -31,6 +31,22 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   at most 4 degrees a frame and 90 in all, 3 seconds at most, only the receiver of his team catching it, opponents
   intercepting as usual; past those, or the receiver tackled, loose. Markers: "1P" red, "2P" yellow (palette 0x17, palette
   8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
+- **17 teams** (Soccer only; [src/teams.cpp](src/teams.cpp), [src/countries.cpp](src/countries.cpp),
+  [src/flags.cpp](src/flags.cpp)): the team select's bottom row the game's eight and STAR (always there: the nine-flag
+  layout the game has once STAR is unlocked), a row above of eight more: Portugal, the Netherlands, the USA, China, Korea,
+  Taiwan, Singapore, Australia (countries of the sports' list; Portugal and the Netherlands in Russia's and Canada's
+  places, which soccer never plays). Left/right along a row, up/down between them; the team shown (portrait, name, type)
+  and the countdown up a row; the plate under the flags one, a row taller (its top row up a row, two rows of stone the
+  port makes from its tiles between). The 1P tournament: the player's team and seven drawn from the other fifteen (not STAR), by
+  the game's random numbers. China's, Portugal's and the Netherlands' kits and portraits made from Spain's colours (China
+  Korea's skin and hair); their types and strengths given; Portugal and the Netherlands (no voice) say "Kick Stars!";
+  their flags (small, big, the score bar's) and names (the team select's, the score bar's, the VS screen's) made by the
+  port. Kits too close in colour: team 1 in its change kit. All of it written over the program ROM's data while Soccer
+  only is on, the game's put back when off.
+- **Debug radar** (`debug_radar`, Cheats; [src/cheats.cpp](src/cheats.cpp)): the developers' map of the pitch (a dot,
+  numbered, for each player, the ball's, the pass's target marked), left behind a debug switch: `FF8B37` (read from
+  `8040B0` each frame, `001522`) bit 4, set as the match's objects are about to be drawn (`03C14A`); `03C164` keeps the
+  objects' list for it, `03CCFE` draws it.
 - **Idle CPU team** (`idle_cpu`, Cheats; [src/cheats.cpp](src/cheats.cpp)): in play (mode 0x14) the field players of
   the team no human plays (its bit not in `FF8BDC`: the opponents of 1P PLAY and of 2P VS CPU; none in 2P VS) neither
   run (`04FF94`: their heading `+E2` none, 0xFF) nor take an AI move (`0502AA`: none). Their keeper plays, their
@@ -139,6 +155,11 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `064DFA`, `0654E6`, `065000` | Aiming, landing loose, bouncing loose. Hooked (co-op): not for a magnetized pass |
 | `03ED9C` | The kickoff's wait. Hooked (co-op): its forced kick into player 2's controls when he kicks off; the CPU's, player 2's own input let go |
 | `04AB28` | A character's frame (A6), its controls just copied (`04AADC` team 0, `04AB04` team 1). Hooked (co-op): team 1's cleared, but in the CPU's kickoff's wait |
+| `044DD4`, `044E78`, `04534E`, `0456BE`, `04571A`, `045A16`, `0451FC` | The team select: set up, layout, cursor moved, flag placed and sliding, cursor placed, countdown. Hooked (teams.cpp): 17 teams, two rows |
+| `046496` | The tournament drawn. Hooked: the player's team and seven of the other fifteen, in the port's table |
+| `038F76`, `006472`, `00648C` | Team 1's kit chosen; the country voices. Hooked (countries.cpp): kit clashes; Portugal and the Netherlands "Kick Stars!" |
+| `078022` | The results' small flag. Hooked (flags.cpp): Portugal's and the Netherlands' |
+| `03C14A` | The match's objects about to be drawn. Hooked (`debug_radar`): the debug switches' radar bit set |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
 | `001EA2` | Player 2 joining. Hooked (co-op): not |
 | `03C952` | A marker. Hooked (`Marker`, markers.cpp): co-op's player 2 on team 0 "2P" in palette 0x17; a player's arrow the way his team scores; a player's character off the screen, his marker at its edge (below the score's line at the top), the arrow on his side (its tile mirrored to the other side: "<1P", "2P>") |
@@ -319,7 +340,44 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
 - **Free object palettes** over team select and a whole match: 5, 7, 10, 22, 23 (the port's yellow marker: 23).
 - Not established: B2 without the ball; `BE1`; past a ladder win.
 
-## Sounds seen
+## Teams
+
+- **Slots and countries**: a team select slot (a flag's place) → a country by the table `FF8B50` points at (region
+  tables `078806`: here `07884A` = Germany, Japan, Italy, France, Spain, Mexico, Argentina, Brazil, then STAR as 8, the
+  hidden ninth, and 9, the bonus match's). Nearly all of a team's data is the country's: the sports' list of 23
+  (00 Japan, 01 Korea, 02 China, 03 Taiwan, 04 Hong Kong, 05 Philippines, 06 Singapore, 07 India, 08 Egypt, 09 Cameroon,
+  0A UK, 0B France, 0C Germany, 0D Italy, 0E Spain, 0F Russia, 10 Canada, 11 USA, 12 Mexico, 13 Brazil, 14 Argentina, 15
+  Australia, 16 STAR). Coloured for soccer: the eight, STAR, Korea, Taiwan, Singapore, USA, Australia; the others grey
+  (placeholder kits and portraits).
+- **Team select** (task `044C9E`; set up `044DBE`): `FF8C1A` 1 for the nine-flag layout (STAR unlocked: `FF8BFA`, set
+  at `01293E`). Players' structs `FF0988`, `FF099C` (+1/+2 controls, +4 the slot under the cursor, +6 step, +D countdown);
+  their slots into `FF8C96`/`FF8C97` (`0450CC`). `FF0A06` the layout (`1E413A` + `C1A` × 8: word flags − 1, word 0,
+  long neighbours, 2 bytes a slot); the flags made at `044EBA` (handler `045684`, +3 the slot; +34 from `456F8` eight or
+  `45708` nine, +36 sliding from 8 to 0x30, `04571A`); cursor moved `04534E`; a player's cursor over his flag `045A16`.
+  The plate under the flags `0457BA` (frame 1F8C00), the heading `04560A`; the team shown: big flag `045B82`, portrait
+  `045A64`, its frame `045BFE`, name `045CFE`, type `045EFE`, underline `045FA6`, "TEAM TYPE" `046018`; the formation
+  `045DE2`; the countdown a sprite list at `0451FC` (y 0xA4).
+- **Tournament** (`046410`): slots 0-7 its eight teams (B50), placed by `B58` and one of 16 shuffles (`013180`, the
+  shuffle random, `FF0A34`); the player's slot 8 (STAR) played as 7 with `B54`. Bracket `FF0A0C` (4 bytes: +2 country, +3
+  slot); the opponent the neighbour (`0467B8` into `C97`); others' results by strength (`03DA3A` + c × 4, spread
+  `03DA92`). Three wins the title; a goal difference of 15 (or `BA2` 3) a bonus match against slot 9 (STAR, `04675E`).
+  Random numbers: `01183A` (`FF8C90` × 5 + 0x3711).
+- **A country's data**: kits `066EA6`/`067466` (shirts, keepers), change kits `067186`/`067746` (32 bytes: 0-3 shirt,
+  4-6 its other part, 7-8 shorts, 9-12 skin, 13-14 hair); loaded `038EAE` (team 0), `038F10` (team 1: the change kit
+  when the same team, `038F76` its tables chosen); portrait palettes `009F14` (4 × 32 bytes; same team: `00AA94`); type
+  `0788E8` (0, 1, 8 offensive, 2-3 balanced, 4-5 defensive, 6-7 counter-attackers; skills `03D118`, places `03E016` by
+  type); voice `006472` (0x80 + c), `00648C` (0xA0 + c). Flags and names, scripts in word-offset tables: small flag
+  `1E39B8` (type 0 frame: one 2 × 1 piece), name `1E3EE8` (one piece 3-5 tiles; indent `013266`), portrait's big flag
+  `0789F2` (type 0xC: one palette, a tile each), VS flag `1E3BCE` (type 4, 12 × 6), VS name `078DAA` (yellow font
+  letters, `0791CC` places; indent `0791F8` = (11 − letters) × 8); palettes small flag `013200` (0x1B-0x1F), big
+  `01321A` (`009B34` + it × 32 into 0x14/0x15); score bar `12D5A` (16 bytes: name and flag entries, x, y with bank
+  bits, tile, attributes; `012794`/`0127C8`); results flag `13234` (`078022`). STAR's 0x16 is 0x17/0x18 in some.
+- The plate under the flags (`0457BA`, frame `1F6ECC`): 336 × 32, its top row a 4-pixel border then stone, its bottom
+  row stone then a border (its stone the top's, mirrored). The 1-tile pieces' rows are 16 apart.
+- Free: program ROM `26EB7A`-`27FFFF` (FF), the port's tables from `26F000`; graphics bank 0 (tiles 0000-FFFF: the
+  set's start at @800000), the port's tiles FB68-FB8C (the plate's stone), FC00-FC2F, FE00-FE15.
+
+## Sounds seen## Sounds seen
 
 Music (by `005E90`, logged before its check):
 

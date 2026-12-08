@@ -12,10 +12,16 @@
 //   select.cpp  the game select run unseen, and the mode select (its third entry, 2P VS CPU)
 //   coop.cpp    2P VS CPU: two players on one team against the CPU
 //   cheats.cpp  cheats (the CPU team idle)
+//   countries.cpp  the new teams' countries made (colours, types), kit clashes
+//   flags.cpp   Portugal's and the Netherlands' flags and names
+//   teams.cpp   17 teams to choose: the team select's second row, the tournament's draw
 //   markers.cpp the markers over the players' characters: co-op's yellow 2P, and at the screen's edge when off it
 #pragma once
 
 #include "csclub.h"
+
+#include <functional>
+#include <vector>
 
 namespace cps2recomp {
 class Archive;
@@ -32,6 +38,11 @@ uint16_t ProgramWord(uint32_t address);
 // bits (the game's 0x2000; 0 for the port's own tiles, kCoopLabel).
 void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool budget = true,
               uint16_t bank = kObjectBankBits);
+
+// A tile's 16 x 16 pixels (colours 0-15, F clear) in the graphics, and back: each row two halves of four bytes, a bit
+// of each pixel's colour in each byte, the leftmost pixel the top bit (video/video.cpp's Unpack)
+void ReadTile(const uint8_t *graphics, uint32_t tile, uint8_t pixels[16][16]);
+void WriteTile(uint8_t *graphics, uint32_t tile, const uint8_t pixels[16][16]);
 
 // What a part makes of an object the draw routine (03C552) is about to draw
 enum class Drawn {
@@ -83,5 +94,23 @@ bool CoopActive();
 
 // markers.cpp
 void RegisterMarkers();
+
+// flags.cpp
+void RegisterFlags();
+void MakeCountryTiles(uint8_t *graphics, size_t size);
+Drawn FlagsObject(M68K &c, uint32_t obj);
+// Portugal's and the Netherlands' flags and names into the program ROM's data (countries.cpp keeps what was there)
+void MakeFlagsData(const std::function<void(uint32_t address, const std::vector<uint8_t> &bytes)> &write);
+
+// countries.cpp
+void RegisterCountries();
+void CountriesBeforeFrame();
+
+// teams.cpp
+void RegisterTeams();
+Drawn TeamsObject(M68K &c, uint32_t obj);
+void MakePlateTiles(uint8_t *graphics, size_t size);
+void TeamsBeforeFrame();
+void TeamsState(Archive &ar);
 
 } // namespace cps2recomp::csclub

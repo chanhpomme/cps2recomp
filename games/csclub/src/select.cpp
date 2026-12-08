@@ -193,36 +193,6 @@ namespace {
     }
 } // namespace
 
-namespace {
-    // A tile's 16 x 16 pixels (colours 0-15) in the graphics, and back: each row two halves of four bytes, a bit of each
-    // pixel's colour in each byte, the leftmost pixel the top bit (video/video.cpp's Unpack)
-    void ReadTile(const uint8_t *graphics, uint32_t tile, uint8_t pixels[16][16]) {
-        for (int row = 0; row < 16; row++) {
-            for (int half = 0; half < 2; half++) {
-                const uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
-                for (int k = 0; k < 8; k++) {
-                    const int s = 7 - k;
-                    pixels[row][half * 8 + k] = static_cast<uint8_t>(((at[0] >> s) & 1) | (((at[1] >> s) & 1) << 1) |
-                                                                     (((at[2] >> s) & 1) << 2) | (((at[3] >> s) & 1) << 3));
-                }
-            }
-        }
-    }
-    void WriteTile(uint8_t *graphics, uint32_t tile, const uint8_t pixels[16][16]) {
-        for (int row = 0; row < 16; row++) {
-            for (int half = 0; half < 2; half++) {
-                uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
-                at[0] = at[1] = at[2] = at[3] = 0;
-                for (int k = 0; k < 8; k++) {
-                    const uint8_t v = pixels[row][half * 8 + k];
-                    for (int bit = 0; bit < 4; bit++) {
-                        at[bit] = static_cast<uint8_t>(at[bit] | (((v >> bit) & 1) << (7 - k)));
-                    }
-                }
-            }
-        }
-    }
-} // namespace
 
 // The third panel's label, made once from the 2P VS one (its plate, 6 x 2 tiles) where the board has no graphics (tile
 // kCoopLabel and on, below the set's first, game.cfg's @800000): the plate's inside cleared, and "CO-OP" in the yellow

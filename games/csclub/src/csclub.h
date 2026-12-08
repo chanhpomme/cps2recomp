@@ -245,7 +245,103 @@ constexpr uint32_t kBallMoves = 0x06467A; // the ball each frame
 // 0xFF none: it stands, 04FF86), for every team; 0502AA its script's next move (pass, shoot, tackle: the jump table at
 // 0502CE), for a team no human plays (04AE08: its bit not in FF8BDC). +05 the role (0 the keeper, his own at 05062E)
 constexpr uint32_t kAiHeading = 0x04FF94, kAiScript = 0x0502AA;
+// The debug switches (FF8B37, from 8040B0 each frame, 001522; FF8B36 from 8040B1): bit 4 the radar (03C164, 03CCFE),
+// set as the match's objects are about to be drawn (03C14A)
+constexpr uint32_t kDebugSwitches = 0xFF8B37, kMatchObjectsDrawn = 0x03C14A;
+constexpr uint8_t kDebugRadar = 0x10;
 constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
+// --- Teams (PROGRESS.md "Teams") ---
+//
+// A team select slot (a flag's place) is turned into a country by the table FF8B50 points at (B50[slot]; the region's,
+// 07884A here: Germany, Japan, Italy, France, Spain, Mexico, Argentina, Brazil, then STAR as slot 8, the hidden ninth,
+// and 9, the bonus match's); nearly all of a team's data is the country's (0x00-0x16, the sports' own list).
+constexpr uint32_t kSlotCountry = 0xFF8B50;
+// The team select (task 044C9E): its set up (044DBE) clears FF8C1A then sets it to 1 when STAR is unlocked (FF8BFA):
+// the nine-flag layout; the players' structs FF0988, FF099C (+1 controls new, +2 before, +4 the slot under the cursor);
+// FF0A06 the layout (1E413A + FF8C1A x 8: word the flags less one, word 0, long the neighbours, 2 bytes a slot); the
+// flags made at 044EBA, one for each slot (their handler 045684, +3 the slot)
+constexpr uint32_t kTeamSelectSetUp = 0x044DD4, kTeamSelectLayout = 0x044E78;
+constexpr uint32_t kNineFlags = 0xFF8C1A, kTeamLayout = 0xFF0A06;
+// The cursor moved (04534E: A4 the player's struct, D7 its new presses: bit 0 right, 1 left), a flag placed (0456BE:
+// +34 from A0's table by D0, the slot x 2: 456F8, eight, or 45708, nine; +36 8), sliding up (04571A: 2 a frame to 0x30,
+// then its next step, 04572C), a cursor placed over it
+// (045A16: D1 the slot, +34 the same tables', +36 0x30)
+constexpr uint32_t kTeamCursorMoves = 0x04534E, kFlagPlaced = 0x0456BE, kFlagSlides = 0x04571A, kFlagSlidesOn = 0x04572C;
+constexpr uint32_t kTeamCursorPlaced = 0x045A16;
+constexpr uint32_t kFlagsEight = 0x0456F8, kFlagsNine = 0x045708;
+// (the plate under the flags: 0457BA, frame 1F8C00; 04560A is the "TEAM SELECT" heading's, at the top)
+constexpr uint32_t kFlagHandler = 0x045684, kFlagPlateHandler = 0x0457BA, kTeamHeadingHandler = 0x04560A;
+// (the plate's frame: 336 x 32, its top row a 4-pixel border then stone, its bottom row stone then a border; the port's
+// stone tiles, bank 0)
+constexpr uint32_t kFlagPlateFrame = 0x1F6ECC;
+constexpr int kPlateBorder = 4;
+constexpr uint16_t kPlateStone = 0xFB00;
+constexpr int kFlagsRowY = 0x30;
+// The team shown over the flags, a player's (moved up for a second row of flags): its big flag (045B82), portrait
+// (045A64), frame (045BFE), name (045CFE), type (045EFE), its underline (045FA6) and "TEAM TYPE" (046018)
+constexpr uint32_t kTeamShown[] = {0x045B82, 0x045A64, 0x045BFE, 0x045CFE, 0x045EFE, 0x045FA6, 0x046018};
+// The countdown's digits, a sprite list (0451FC: D5 x, D6 0x2000 | y 0xA4)
+constexpr uint32_t kTeamCountdownDigit = 0x0451FC;
+constexpr uint16_t kTeamCountdownY = 0x20A4;
+// The 1P tournament's draw (046410, the first time: 046496 just after its random number): slots 0-7 are its eight teams
+// (B50[slot]), placed by B58 and one of 16 shuffles (013180); the player's slot C96 (P1) or C97 (P2): 8 (STAR) is
+// played as 7 with the table B54. Then C97 is each round's opponent (0467B8), 9 the bonus match's (04675E: STAR)
+constexpr uint32_t kTournamentDraw = 0x046496;
+constexpr uint32_t kTeamOneSlot = 0xFF8C96, kTeamTwoSlot = 0xFF8C97;
+// The game's random numbers (01183A: FF8C90 x 5 + 0x3711)
+constexpr uint32_t kRandom = 0xFF8C90;
+// Countries (the sports' list)
+constexpr uint8_t kJapan = 0x00, kKorea = 0x01, kChina = 0x02, kTaiwan = 0x03, kSingapore = 0x06, kRussia = 0x0F,
+                  kCanada = 0x10, kUsa = 0x11, kAustralia = 0x15, kStar = 0x16;
+// Portugal and the Netherlands: two countries the soccer game never plays (Russia's and Canada's data), made over by the
+// port (countries.cpp) while Soccer only is on
+constexpr uint8_t kPortugal = kRussia, kNetherlands = kCanada;
+// Where the port's own tables go: the program ROM's unused end (FF from 26EB7A on), read as data
+constexpr uint32_t kPortTables = 0x26F000;
+
+// --- A country's data (by its number in the sports' list) ---
+// Kits, 16 colours a country (038EAE team 0's, 038F10 team 1's, into palettes 0-1 and 2-3): the shirts (0-3 the shirt,
+// 4-6 its other part, 7-8 the shorts, 9-12 skin, 13-14 hair), the keepers' (and the like); and the change kits, team
+// 1's when both are the same team (or, here, close: 038F76, its tables chosen in A0/A4, D1 its country, D0 team 0's)
+constexpr uint32_t kKitShirts = 0x066EA6, kKitKeepers = 0x067466, kKitShirtsChange = 0x067186, kKitKeepersChange = 0x067746;
+constexpr uint32_t kKitSize = 32, kKitSkin = 9, kKitHair = 13, kKitShirtMain = 2, kKitShirtOther = 5;
+constexpr int kKitsClash = 8; // (the two shirts' colours this close, red, green and blue apart in all)
+constexpr uint32_t kTeamTwoKit = 0x038F76;
+// The portrait (one drawing for every team, 0789CA): its four palettes a country, and when both players have the same
+// team, the second's (loaded 045AF6/045B30, 042668, 0429EA)
+constexpr uint32_t kPortraitColours = 0x009F14, kPortraitColoursSame = 0x00AA94, kPortraitSize = 0x80;
+// A country's team type (a byte; 0, 1, 8 offensive, 2-3 balanced, 4-5 defensive, 6-7 counter-attackers: its skills,
+// 03D118, and places, 03E016, are the type's), and its strength for the tournament's other results (046652: two words)
+constexpr uint32_t kTeamTypes = 0x0788E8, kTeamStrengths = 0x03DA3A;
+constexpr uint8_t kTypeOffensive = 1, kTypeBalanced = 3, kTypeDefensive = 5;
+// A country's name said (006472 player 1's: sound 0x80 + it; 00648C player 2's: 0xA0 + it), D0 the country
+constexpr uint32_t kCountryVoiceOne = 0x006472, kCountryVoiceTwo = 0x00648C;
+constexpr uint8_t kSpain = 0x0E;
+
+// A country's flags and names: scripts (6 bytes: the frame, a long, then two bytes), in tables of word offsets from
+// the table, by country: the small flag (1E39B8; a one-piece frame, type 0: +6 the attributes, +8 its place, +12 the
+// tile: a 2 x 1 picture), the name (1E3EE8: a picture 3 to 5 tiles wide), the portrait's big flag (0789F2: type 0xC, one
+// palette at +6, a tile word each from +12, its places at +8), the VS screen's big flag (1E3BCE: type 4, 12 x 6) and
+// name (078DAA: type 4, the yellow font's letters, 16 pixels apart, 0791CC). Their palettes: the small flag's 0x9B
+// + 013200[country] (an object's own: 0x1B-0x1F), the big flags' 009B34 + 01321A[country] x 32 into 0x14/0x15 (013080).
+// The names' indents: the team select's 013266 (words), the VS screen's 0791F8 (words: (11 - letters) x 8)
+constexpr uint32_t kSmallFlags = 0x1E39B8, kNamePictures = 0x1E3EE8, kPortraitFlags = 0x0789F2, kVsFlags = 0x1E3BCE,
+                   kVsNames = 0x078DAA;
+constexpr uint32_t kSmallFlagColours = 0x013200, kBigFlagColours = 0x01321A, kNameIndents = 0x013266,
+                   kVsNameIndents = 0x0791F8;
+constexpr uint32_t kFramePieceAttributes = 6, kFramePiecePlace = 8, kFramePieceTile = 12;
+constexpr int kNameCentre = 47; // (the team select's names' middle, from their indents)
+// The score bar's name and small flag (012794 team 0's, 0127C8 team 1's): 16 bytes a country at 12D5A, two entries of
+// x, y (added to 0xE0C8/0xE138, 0x20B0: the y's bank bits too), tile, attributes. The results' small flag (078022: D7
+// the country, A3 a list its x and y are written in, the tile from 13234 then 0x114/0x115)
+constexpr uint32_t kScoreBar = 0x012D5A, kResultsFlag = 0x078022;
+constexpr uint16_t kScoreBarNamePalette = 0x13;
+// Mexico's big flags' tiles: green, red, and the VS flag's edges
+constexpr uint16_t kMexicoGreen = 0x51BD, kMexicoRed = 0x51C0, kMexicoGreenEdge = 0x51BB, kMexicoRedEdge = 0x51CB;
+constexpr uint8_t kMexico = 0x12;
+// The port's frames for them (the program ROM's unused end, after the teams' tables)
+constexpr uint32_t kMadeFrames = kPortTables + 0x100;
+
 // Player 2's credit and Start while a game is played: joins, or a challenger (001EA2; on at 001EAE without it)
 constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
 // The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
