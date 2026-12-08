@@ -23,7 +23,7 @@ uint16_t ProgramWord(uint32_t address) {
     return static_cast<uint16_t>((p[0] << 8) | p[1]);
 }
 
-void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool budget) {
+void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool budget, uint16_t bank) {
     if (budget) {
         const uint16_t left = Ram16(kObjBudget);
         if (left == 0) {
@@ -34,7 +34,7 @@ void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool bu
     // (the object list is the object memory, 700000-70FFFF: through the bus, as the game's writers do)
     const uint32_t to = c.a[4] & 0xFFFFFF;
     c.Write(to, 1, static_cast<uint16_t>((x & 0x3FF) | Ram16(kObjListBank)));
-    c.Write(to + 2, 1, static_cast<uint16_t>((y & 0x3FF) | 0x2000));
+    c.Write(to + 2, 1, static_cast<uint16_t>((y & 0x3FF) | bank));
     c.Write(to + 4, 1, tile);
     c.Write(to + 6, 1, attributes);
     c.a[4] += 8;
@@ -100,6 +100,7 @@ void RegisterGame() {
     game.beforeFrame = BeforeFrame;
     game.frame = Frame;
     game.state = State;
+    game.graphics = MakeCoopLabel;
 }
 
 } // namespace cps2recomp

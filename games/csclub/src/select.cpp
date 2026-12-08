@@ -26,7 +26,7 @@ namespace {
     } g_mem;
     // (never longer than this, whatever happens: 10 seconds)
     constexpr int32_t kMostSkipped = 600;
-    // ("CO-OP", where on the third panel's label: from its place, the list's pixels; a letter's width)
+    // ("CO-OP", where on the third panel's label: from its top left, in pixels; a letter's width)
     constexpr int kCoopTextX = 6, kCoopTextY = 10, kLetter = 16;
 
     bool IsCoopPanel(uint32_t obj) {
@@ -172,44 +172,8 @@ namespace {
         return false;
     }
 
-    // The third panel's border, drawn here as the game's writer (03C6DE) draws the 2P border; on its label's plate, the
-    // letters covered (the plate's purple, in 16-pixel squares of the plate's top row) and "CO-OP" written
-    void DrawCoopLabel(M68K &c, int x, int y) {
-        // (the plate's inside, from the label's place: x 2-91, y 9-26; the squares: tile 58D2, its rows 5-15 opaque,
-        // all its colours the plate's)
-        static constexpr int kSquareX[] = {2, 18, 34, 50, 66, 76}, kSquareY[] = {4, 11};
-        const uint32_t border = kObjectPalettes + (kVersusBorderPalette + kCoopPaletteAdd) * 32u;
-        const uint16_t fill = Ram16(border + kLabelFill * 2);
-        for (uint32_t n = 0; n < 15; n++) { // (15 is the clear colour)
-            SetRam16(kObjectPalettes + kCoopLabelPalette * 32u + n * 2, fill);
-        }
-        for (int sy : kSquareY) {
-            for (int sx : kSquareX) {
-                PutPiece(c, x + sx, y + sy, kLabelSquare, kCoopLabelPalette);
-            }
-        }
-        // (the yellow font's colours as the labels' letters have theirs, from the border's palette, so dim, bright and
-        // shining with the other labels: their letters are drawn in stripes of its colours 0-3, which flash in turn when
-        // the panel is chosen (002CCA), so the stripes run. The font's letters are in rows of its colours (0 the outline,
-        // 1 to D from the top, E the shadow): each row the next of 0-3, so it shines in stripes too, and each letter a
-        // step on from the one before (a palette of its own, kCoopTextPalettes), so they run across it)
-        for (uint32_t phase = 0; phase < kStripes; phase++) {
-            const uint32_t to = kObjectPalettes + kCoopTextPalettes[phase] * 32u;
-            SetRam16(to, Ram16(border + kLabelOutline * 2));
-            for (uint32_t n = 1; n < 14; n++) {
-                SetRam16(to + n * 2, Ram16(border + ((n + phase) % kStripes) * 2));
-            }
-            SetRam16(to + 14 * 2, Ram16(border + kLabelShadow * 2));
-        }
-        static constexpr uint16_t kCoop[] = {kFontYellow + 10 + ('C' - 'A'), kFontYellow + 10 + ('O' - 'A'), kFontDash,
-                                             kFontYellow + 10 + ('O' - 'A'), kFontYellow + 10 + ('P' - 'A')};
-        int n = 0;
-        for (uint16_t tile : kCoop) {
-            PutPiece(c, x + kCoopTextX + n * kLetter, y + kCoopTextY, tile, kCoopTextPalettes[n % kStripes]);
-            n++;
-        }
-        SetRam8(kPaletteChanged, 0xFF);
-    }
+    // The third panel's border, drawn here as the game's writer (03C6DE) draws the 2P border, its label "CO-OP"
+    // (MakeCoopLabel's tiles, in the border's palette: dim, bright and shining as the others)
     void DrawCoopBorder(M68K &c, uint32_t obj) {
         const uint32_t frame = Ram32(obj + kObjFrame) & 0xFFFFFF;
         const uint32_t places = (static_cast<uint32_t>(ProgramWord(frame + kFramePlaces)) << 16) |
@@ -221,13 +185,101 @@ namespace {
             y += static_cast<int16_t>(ProgramWord(places + n * 4 + 2));
             const uint16_t tile = ProgramWord(frame + kFrameFirst + n * 4);
             const uint16_t attributes = ProgramWord(frame + kFrameFirst + n * 4 + 2);
-            PutPiece(c, x, y, tile, static_cast<uint16_t>(attributes + static_cast<int8_t>(Ram8(obj + kObjPaletteAdd))));
-            if (tile == kVersusLabel) {
-                DrawCoopLabel(c, x, y);
+            const bool label = tile == kVersusLabel;
+            PutPiece(c, x, y, label ? static_cast<uint16_t>(kCoopLabel) : tile,
+                     static_cast<uint16_t>(attributes + static_cast<int8_t>(Ram8(obj + kObjPaletteAdd))), true,
+                     label ? 0 : kObjectBankBits);
+        }
+    }
+} // namespace
+
+namespace {
+    // A tile's 16 x 16 pixels (colours 0-15) in the graphics, and back: each row two halves of four bytes, a bit of each
+    // pixel's colour in each byte, the leftmost pixel the top bit (video/video.cpp's Unpack)
+    void ReadTile(const uint8_t *graphics, uint32_t tile, uint8_t pixels[16][16]) {
+        for (int row = 0; row < 16; row++) {
+            for (int half = 0; half < 2; half++) {
+                const uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
+                for (int k = 0; k < 8; k++) {
+                    const int s = 7 - k;
+                    pixels[row][half * 8 + k] = static_cast<uint8_t>(((at[0] >> s) & 1) | (((at[1] >> s) & 1) << 1) |
+                                                                     (((at[2] >> s) & 1) << 2) | (((at[3] >> s) & 1) << 3));
+                }
+            }
+        }
+    }
+    void WriteTile(uint8_t *graphics, uint32_t tile, const uint8_t pixels[16][16]) {
+        for (int row = 0; row < 16; row++) {
+            for (int half = 0; half < 2; half++) {
+                uint8_t *at = graphics + tile * 128u + static_cast<uint32_t>(row) * 8 + static_cast<uint32_t>(half) * 4;
+                at[0] = at[1] = at[2] = at[3] = 0;
+                for (int k = 0; k < 8; k++) {
+                    const uint8_t v = pixels[row][half * 8 + k];
+                    for (int bit = 0; bit < 4; bit++) {
+                        at[bit] = static_cast<uint8_t>(at[bit] | (((v >> bit) & 1) << (7 - k)));
+                    }
+                }
             }
         }
     }
 } // namespace
+
+// The third panel's label, made once from the 2P VS one (its plate, 6 x 2 tiles) where the board has no graphics (tile
+// kCoopLabel and on, below the set's first, game.cfg's @800000): the plate's inside cleared, and "CO-OP" in the yellow
+// font's letters painted in the label's own way, their body in stripes of colours 0-3 by the column (two pixels each,
+// as 2P VS's: (7 - x / 2) & 3, which the border's flashing, 002CCA, runs to the left), their outline in C
+void MakeCoopLabel(uint8_t *graphics, size_t size) {
+    const uint32_t from = kObjectBank + kVersusLabel;
+    if ((from + kLabelTilesDown * 0x10) * 128u > size || (kCoopLabel + kLabelTilesDown * 0x10) * 128u > kObjectBank * 128u) {
+        return;
+    }
+    uint8_t label[kLabelTilesDown * 16][kLabelTilesAcross * 16];
+    for (int cy = 0; cy < kLabelTilesDown; cy++) {
+        for (int cx = 0; cx < kLabelTilesAcross; cx++) {
+            uint8_t tile[16][16];
+            ReadTile(graphics, from + static_cast<uint32_t>(cx + 0x10 * cy), tile);
+            for (int row = 0; row < 16; row++) {
+                for (int k = 0; k < 16; k++) {
+                    label[cy * 16 + row][cx * 16 + k] = tile[row][k];
+                }
+            }
+        }
+    }
+    for (int y = kLabelInsideTop; y <= kLabelInsideBottom; y++) {
+        for (int x = kLabelInsideLeft; x <= kLabelInsideRight; x++) {
+            label[y][x] = kLabelFill;
+        }
+    }
+    static constexpr uint16_t kCoop[] = {kFontYellow + 10 + ('C' - 'A'), kFontYellow + 10 + ('O' - 'A'), kFontDash,
+                                         kFontYellow + 10 + ('O' - 'A'), kFontYellow + 10 + ('P' - 'A')};
+    int n = 0;
+    for (uint16_t letter : kCoop) {
+        uint8_t glyph[16][16];
+        ReadTile(graphics, kObjectBank + letter, glyph);
+        for (int row = 0; row < 16; row++) {
+            for (int k = 0; k < 16; k++) {
+                const uint8_t v = glyph[row][k];
+                const int x = kCoopTextX + n * kLetter + k, y = kCoopTextY + row;
+                if (v == kClear || x >= kLabelTilesAcross * 16) {
+                    continue;
+                }
+                label[y][x] = v == kFontOutline ? kLabelOutline : static_cast<uint8_t>((7 - x / 2) & 3);
+            }
+        }
+        n++;
+    }
+    for (int cy = 0; cy < kLabelTilesDown; cy++) {
+        for (int cx = 0; cx < kLabelTilesAcross; cx++) {
+            uint8_t tile[16][16];
+            for (int row = 0; row < 16; row++) {
+                for (int k = 0; k < 16; k++) {
+                    tile[row][k] = label[cy * 16 + row][cx * 16 + k];
+                }
+            }
+            WriteTile(graphics, kCoopLabel + static_cast<uint32_t>(cx + 0x10 * cy), tile);
+        }
+    }
+}
 
 bool SelectSkipping() {
     return g_mem.skipping;

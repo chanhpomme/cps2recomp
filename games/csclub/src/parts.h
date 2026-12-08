@@ -27,8 +27,10 @@ uint16_t ProgramWord(uint32_t address);
 
 // One piece into the object list (A4, on), as the game's writers put them (03C6DE, 03C928): X and Y the list's (an
 // object's +34 plus its offset; 0x100 - its +36 plus its offset), a tile, its attributes (sizes, palette). Not when
-// the frame's budget of pieces is spent (budget: false where the game has taken it already).
-void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool budget = true);
+// the frame's budget of pieces is spent (budget: false where the game has taken it already). `bank`: the y word's bank
+// bits (the game's 0x2000; 0 for the port's own tiles, kCoopLabel).
+void PutPiece(M68K &c, int x, int y, uint16_t tile, uint16_t attributes, bool budget = true,
+              uint16_t bank = kObjectBankBits);
 
 // What a part makes of an object the draw routine (03C552) is about to draw
 enum class Drawn {
@@ -61,6 +63,8 @@ void SelectFrame();
 void SelectState(Archive &ar);
 // From Start on the title to the mode select, run unseen
 bool SelectSkipping();
+// The graphics as loaded (Game::graphics): the third panel's label, "CO-OP", made where the board has no graphics
+void MakeCoopLabel(uint8_t *graphics, size_t size);
 
 // cheats.cpp
 void RegisterCheats();

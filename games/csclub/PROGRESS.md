@@ -199,14 +199,16 @@ Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "
   (`+28` >> 1), x = `+58` ± a swing (`003200`, negated for index bit 1); 8 (once `-7F46` = 2) out (`003290`), freed.
   128 pixels wide each: three fit edge to edge (x 0x88, 0x100, 0x178, overlapping by 8: the port's).
 - Labels: a piece of the border's frame, 6 x 2 tiles: "1P PLAY" 58C7, "2P VS" 58D0 (the letters only 1 2 P L A Y V S; the
-  rest of 5880-591F: panel borders, thin-font labels). "2P VS" in colours (border palette): 0-3 the letters' greens
-  (flashing when chosen), 4-7 their darker, 8-B the plate's striped edges, C outline, D shadow, E the purple plate, F
-  clear; its piece's rows 0-4 are clear. The port's "CO-OP": the 2P border drawn by the port (`DrawCoopBorder`, as
-  `03C6DE`), the label's inside covered by its tile 58D2 all in E (palette 0x18), "CO-OP" in the yellow font with its
-  colours taken from the border's: the labels shine by their letters' diagonal stripes of colours 0-3, which `002CCA`
-  turns every 4 frames; the font's letters are in rows of colours (1 to D from the top), so each row takes the next of
-  0-3, and each letter a step on from the one before (palettes 0x19, 0x1A, 0x1C, 0x1D, free on this screen): the
-  stripes run as the others' do.
+  rest of 5880-591F: panel borders, thin-font labels). "2P VS" in colours (border palette): 0-3 the letters' stripes,
+  by the column, two pixels each ((7 - x / 2) & 3), which `002CCA` turns in turn (every 5 frames while the panel is
+  chosen: the stripes run left; every 2 once it is confirmed: right), 4-7 their darker edges, 8-B the plate's striped
+  edges, C outline, D shadow, E the purple plate, F clear (CPS-2 objects: F is the clear colour, not 0); its rows 0-4
+  are clear, its inside rows 10-25, columns 2-92. The port's "CO-OP" (`MakeCoopLabel`, by the toolkit's
+  `Game::graphics`, once before the first frame): the 2P VS label's tiles copied, the inside cleared to E, the yellow
+  font's C O - O P (outline E there) painted in, their body in the same stripes, their outline C; written as tiles
+  FE00-FE05 and FE10-FE15 where the board has no graphics (the first 0x10000 tiles: the set's start at @800000; an object
+  reaches them with its y word's bank bits 0, the game's objects having 0x2000), and drawn in place of 58D0 as the port
+  draws the 2P border (`DrawCoopBorder`, as `03C6DE`): it dims and shines as the others, in their direction.
 - Palettes: `002F06` on every move (`004398` for cursor 0, `0043B8` else; entries: colours, first, count): pictures
   bright C9D4/CA34, dim CA94/CAF4 (0-2 left, 4-6 right); borders dim CB54, the chosen one (3 or 7) flashing through
   CB74-CBD4 every 4 frames (`002CCA`, tables `0043A8`/`0043D0`). Used on the screen: 00-07, 11, 13, 1B.

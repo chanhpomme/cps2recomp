@@ -167,19 +167,23 @@ constexpr uint8_t kCoopPaletteAdd = 0x10;
 // palette: +6(a6) bit 7 one of its own (its low 5 bits), else the piece's plus +2F(a6); +7(a6) set: drawn mirrored
 constexpr uint32_t kFramePieces = 6, kFramePlaces = 8, kFrameFirst = 12;
 constexpr uint32_t kObjOwnPalette = 0x06, kObjMirrored = 0x07;
-// The 2P border's frame and its "2P VS" label (a piece of 6 x 2 tiles, the purple plate with the letters in its own
-// colours: 1F8ACC's ninth piece, at -48, 48 from the border's place). The third panel's label: the plate without them
-// (palette 0x18), "CO-OP" written on it in the yellow font in the label's colours (0x19, 0x1A, 0x1C, 0x1D)
+// The 2P border's frame and its "2P VS" label (a piece of 6 x 2 tiles, the purple plate with the letters on it: 1F8ACC's
+// ninth piece, at -48, 48 from the border's place). In the border's palette: 0-3 the letters' stripes (by the column,
+// two pixels each: (7 - x / 2) & 3), which flash in turn when the panel is chosen (002CCA), 4-7 their darker edges, 8-B
+// the plate's striped edges, C the outline, D shadow, E the purple plate, F clear; its rows 0-4 are clear, its inside
+// rows 10-25, columns 2-92
 constexpr uint32_t kVersusBorderFrame = 0x1F8ACC;
 constexpr uint16_t kVersusLabel = 0x58D0;
-// (the plate's purple: colour E of the border's palette; the label's top row's third tile, its rows 5-15 opaque)
-constexpr uint32_t kLabelFill = 0xE;
-constexpr uint16_t kLabelSquare = 0x58D2;
-constexpr uint8_t kCoopLabelPalette = 0x18;
-// (the border's colours: 0-3 the letters' stripes, C their outline, D their shadow; "CO-OP"'s palettes, one for each
-// step of the stripes: free on this screen)
-constexpr uint32_t kStripes = 4, kLabelOutline = 0xC, kLabelShadow = 0xD;
-constexpr uint8_t kCoopTextPalettes[kStripes] = {0x19, 0x1A, 0x1C, 0x1D};
+constexpr int kLabelTilesAcross = 6, kLabelTilesDown = 2;
+constexpr int kLabelInsideTop = 10, kLabelInsideBottom = 25, kLabelInsideLeft = 2, kLabelInsideRight = 92;
+constexpr uint8_t kLabelFill = 0xE, kLabelOutline = 0xC, kClear = 0xF;
+// The third panel's label, "CO-OP": tiles the port makes (MakeCoopLabel) where the board has none, the first 0x10000
+// tiles (the set's graphics start at the second: @800000), which an object reaches with its y word's bank bits 0 (the
+// game's own objects have 0x2000: kObjectBankBits, tile + 0x10000)
+constexpr uint32_t kCoopLabel = 0xFE00, kObjectBank = 0x10000;
+constexpr uint16_t kObjectBankBits = 0x2000;
+// The yellow font's colours (palette 0x11): E its outline, F clear, the rest its body (yellow to white, top to bottom)
+constexpr uint8_t kFontOutline = 0xE;
 // The object pool's allocator: a free slot in A0, D0 1; none: Z (its count of free slots at FFA6C6)
 constexpr uint32_t kTakeObject = 0x011D28, kFreeObjects = 0xFFA6C6;
 // The yellow italic 16-pixel font (palette 0x11): 0-9 at 2100, A-Z at 210A, "-" 2133
