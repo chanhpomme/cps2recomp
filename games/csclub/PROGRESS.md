@@ -12,6 +12,10 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   of its own. The boot screen (after the memory test) reads "KICK STARS" over the version and region (its text
   written over the program ROM's data: eight copies of the line, one a region, from `0236F3`; each record a word, the
   row, the colour, the text with a space between letters, FE the next line, FF the end; the game's put back when off).
+  The title's "PRESS 1P OR 2P START" is centred between "CAP'S MINISOCCER" and "CAPCOM" (6 pixels lower than its
+  row): scroll 1's letters keep to 8-pixel rows, so its text (0x17, row byte `0247F3`) is written to row 0x1E, off the
+  screen, and its letters drawn from there as objects at the head of the objects' list (`03C130`, hooked), from the
+  port's tiles `FA00`-`FA3F` (scroll 1's letters `3320`-`335F`, made as the graphics load) in objects' palette 0x10.
   The title shows Kick Stars' logo in place of Capcom Sports Club's, on soccer's green background (pattern
   and map), without the three characters, the pieces that build the old logo or the "STARRING" line; it fades in from
   white in Kick Stars' colours, with no voice in the attract mode (neither EB at the flash nor the 40/60 voice). The menu
@@ -186,6 +190,8 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `028D66` | Test mode's task waking. Hooked (the Debug menu command): the developers' test menu (`02ADC2`) |
 | `078230`, `1E1EDE` | The match clock's tick, each frame (`FF8C95` from `FF0AF2` each second, the digits borrowed; 0'00" time up; `FF0AF4` counts the seconds for the crowd's cheers), then drawn at `07828A`, `1E1FA6` (`07829C` a sound at 1'05"). 2'00" set at `0780E4` (3'00" when `FF8BF1`). Hooked (`infinite_time`): straight to its drawing |
 | `03C59A` | An object's pieces written (A4 past them; on to `03C36A`). Hooked (`ObjectDrawn`, giants.cpp): the big heads and the giant ball after them, in front (a CPS2's later list entries are in front) |
+| `022E4C`, `022E04`, `022EC2` | Scroll 1's texts: text D1 from the table `023674` (word offsets; each line x, y, colour, the letters, FE the next, FF the end; D1 negative clears), letters `3300` + the character (`3000` + by `022E04`), at `906408` + x × 128 + y × 4. "PRESS 1P OR 2P START" is text 0x17 (by `00593E`, with the credits) |
+| `03C0FA`, `03C130` | The objects' list begun each frame: its budget 0x341, A4 at `708010` from `03C130`. Hooked (`ObjectListBegins`, Soccer only): the title's PRESS START letters first in it |
 | `03C814` | A character's pieces (type 4 with A6 below the ball, `FFB5FE`; from `03C6DE`): a piece's palette not 4, 5 or E has the team's two added (`+6D` × 2), `+6` negative its own; mirrored (`+7`) x = `+34` - place - width, flipped. The giants' big heads are placed by it (giants.cpp) |
 | `03C14A` | The match's objects about to be drawn. Hooked (`debug_radar`): the debug switches' radar bit set |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
@@ -400,10 +406,22 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   letters, `0791CC` places; indent `0791F8` = (11 − letters) × 8); palettes small flag `013200` (0x1B-0x1F), big
   `01321A` (`009B34` + it × 32 into 0x14/0x15); score bar `12D5A` (16 bytes: name and flag entries, x, y with bank
   bits, tile, attributes; `012794`/`0127C8`); results flag `13234` (`078022`). STAR's 0x16 is 0x17/0x18 in some.
+- **Names on the team select**: each name's picture is placed so that its middle is at the frame's 40; player 1's at
+  0x50 less the indent (`045D2C`), player 2's at 0x160 plus it (`045D54`): the game's names start at x 81 (player 1's)
+  and end at 431 (player 2's). The indent must stay a byte's worth: `045D4A` loads the slot into the low byte of the
+  word the indent was read into, so a negative indent makes the slot a wrong one (and the name a wrong frame). The
+  port's names (PORTUGAL, NETHERLANDS, U.S.A, U.K: flags.cpp) are placed by FlagsObject on the name's object (handler
+  `045CFE`) to start at 81 or end at 431; elsewhere their middle at 40. U.S.A and U.K are spelled from the game's
+  letters (K from the UK's own "U K") with a stop drawn in the names' colours; on the VS screen (2P VS) in the yellow
+  font, its stop tile `2132` (its dot in the tile's columns 6-10), 8 wide.
+- **Players' prompts** ("INSERT COIN", "PRESS START", "JOIN IN!"; records from `024C80`, player 1's at x 0x46, player
+  2's at 0x166, y 0xF0): 8 entries kept at `FF9E74` as the object list has them, copied into it each frame at
+  `03C45E`. Hooked (`PromptsCopied`, co-op from its team select on: player 2's left out).
 - The plate under the flags (`0457BA`, frame `1F6ECC`): 336 × 32, its top row a 4-pixel border then stone, its bottom
   row stone then a border (its stone the top's, mirrored). The 1-tile pieces' rows are 16 apart.
 - Free: program ROM `26EB7A`-`27FFFF` (FF), the port's tables from `26F000`; graphics bank 0 (tiles 0000-FFFF: the
-  set's start at @800000), the port's tiles FB68-FB8C (the plate's stone), FC00-FC2F, FE00-FE15.
+  set's start at @800000), the port's tiles 0100-F9FF (giants.cpp's big pictures), FA00-FA3F (scroll 1's letters, title.cpp), FB68-FB8C (the
+  plate's stone), FC00-FC36 (flags.cpp's flags and names), FE00-FE15.
 
 ## Sounds seen## Sounds seen
 

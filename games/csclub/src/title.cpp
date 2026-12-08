@@ -6,7 +6,9 @@
 // line; it fades in from white in Kick Stars' colours. No voice in the attract mode; on the menu (a coin in, silent on
 // the board) "Kick Stars!", then the attract mode's music. Everything is the game's own, for soccer, where it would
 // show Capcom Sports Club's. The boot screen's first line reads "KICK STARS" (written over its text in the program
-// ROM's data while Soccer only is on, the game's put back when off).
+// ROM's data while Soccer only is on, the game's put back when off). Its "PRESS 1P OR 2P START" is centred between
+// "CAP'S MINISOCCER" and "CAPCOM": scroll 1's letters keep to 8-pixel rows, so the text is written to a row off the
+// screen and its letters drawn from there as objects, 6 pixels lower than its own row (made as the graphics load).
 #include "parts.h"
 #include "state.h"
 
@@ -24,6 +26,17 @@ namespace {
     static_assert(sizeof(kBootKickStars) == kBootTitleSize + 1);
     bool g_bootMade = false;
     uint8_t g_bootKept[std::size(kBootTitles)][kBootTitleSize];
+
+    // "PRESS 1P OR 2P START": written to a row off the screen (the screen shows rows 0-27), drawn from there 6 pixels
+    // below its own row, in the objects' palette 0x10 (colours 0-6 as scroll 1's colour 2 has them, near enough)
+    constexpr uint8_t kHiddenLine = 0x1E;
+    constexpr int kPressStartLower = 6;
+    constexpr uint16_t kLetterTiles = 0xFA00; // (the port's: one a character, 0x20-0x5F)
+    constexpr uint8_t kLetterFirst = 0x20, kLetterLast = 0x5F;
+    constexpr uint16_t kLetterPalette = 0x10;
+    constexpr int kScreenLeft = 0x40, kScreenTop = 16;
+    bool g_pressMade = false;
+    uint8_t g_pressKept = 0;
 
     // ("Kick Stars!" is a second long, and gone a quarter of one after)
     constexpr int32_t kVoiceFrames = 75;
@@ -153,7 +166,66 @@ Drawn TitleObject(M68K &, uint32_t obj) {
     return Drawn::AsIs;
 }
 
+namespace {
+    // 03C130, the objects' list begun (A4 at its first entry; the routine ends here): with Soccer only, "PRESS 1P OR 2P
+    // START" first in it (behind the rest), its letters from the row off the screen
+    bool ObjectListBegins(M68K &c) {
+        if (!SoccerOnly()) {
+            return false;
+        }
+        c.a[4] = kObjectListFirst;
+        const int y = kPressStartLine * 8 + kPressStartLower + kScreenTop;
+        for (int n = 0; n < kPressStartLetters; n++) {
+            const uint32_t cell = kScroll1Cells + (kPressStartColumn + n) * kScroll1Column + kHiddenLine * kScroll1Row;
+            const uint16_t code = static_cast<uint16_t>(c.Read(cell, 1));
+            const int letter = code - kScroll1Letters;
+            if (letter <= kLetterFirst || letter > kLetterLast) {
+                continue; // (a space, or not these letters)
+            }
+            PutPiece(c, (kPressStartColumn + n) * 8 + kScreenLeft, y, static_cast<uint16_t>(kLetterTiles + letter - kLetterFirst),
+                     kLetterPalette, true, 0);
+        }
+        if (Ram8(kObjectListMore) != 0) {
+            SetRam16(kObjBudget, static_cast<uint16_t>(Ram16(kObjBudget) - kObjectListMoreBudget));
+        }
+        Return(c);
+        return true;
+    }
+} // namespace
+
+void MakeLetterTiles(uint8_t *graphics, size_t size) {
+    if (size < kScroll1Graphics + 0x10000u * 64) {
+        return;
+    }
+    for (int letter = kLetterFirst; letter <= kLetterLast; letter++) {
+        uint8_t pixels[16][16];
+        for (auto &row : pixels) {
+            std::fill(std::begin(row), std::end(row), kClear);
+        }
+        const uint8_t *glyph = graphics + kScroll1Graphics + (kScroll1Letters + letter) * 64u;
+        for (int r = 0; r < 8; r++) {
+            for (int k = 0; k < 8; k++) {
+                const int s = 7 - k;
+                const uint8_t *at = glyph + r * 8;
+                pixels[r][k] = static_cast<uint8_t>(((at[0] >> s) & 1) | (((at[1] >> s) & 1) << 1) | (((at[2] >> s) & 1) << 2) |
+                                                    (((at[3] >> s) & 1) << 3));
+            }
+        }
+        WriteTile(graphics, kLetterTiles + letter - kLetterFirst, pixels);
+    }
+}
+
 void TitleBeforeFrame() {
+    if (SoccerOnly() != g_pressMade) {
+        g_pressMade = SoccerOnly();
+        uint8_t *row = Program(kPressStartRow);
+        if (g_pressMade) {
+            g_pressKept = *row;
+            *row = kHiddenLine;
+        } else {
+            *row = g_pressKept;
+        }
+    }
     if (SoccerOnly() == g_bootMade) {
         return;
     }
@@ -188,6 +260,7 @@ void RegisterTitle() {
     AddHook(HookAt(kScroll3Background), "Scroll3Background", Scroll3Background);
     AddHook(HookAt(kScroll2MapPalette), "Scroll2MapPalette", Scroll2MapPalette);
     AddHook(HookAt(kFadeFromWhite), "FadeFromWhite", FadeFromWhite);
+    AddHook(HookAt(kObjectListBegins), "ObjectListBegins", ObjectListBegins);
 }
 
 } // namespace cps2recomp::csclub

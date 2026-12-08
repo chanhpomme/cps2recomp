@@ -75,6 +75,7 @@ namespace {
         MakeCountryTiles(graphics, size);
         MakePlateTiles(graphics, size);
         MakeGiants(graphics, size);
+        MakeLetterTiles(graphics, size);
     }
 
     // 03C552, an object about to be drawn: each part says what it makes of it. One not drawn leaves by the routine's

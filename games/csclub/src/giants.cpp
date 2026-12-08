@@ -27,7 +27,7 @@ namespace cps2recomp::csclub {
 
 namespace {
     constexpr int kHeadScale = 2, kBallScale = 3;
-    constexpr uint16_t kGiantsFirstTile = 0x0100, kGiantsLastTile = 0xFAFF; // (FB00 on: the port's other tiles)
+    constexpr uint16_t kGiantsFirstTile = 0x0100, kGiantsLastTile = 0xF9FF; // (FA00 on: the port's other tiles)
     constexpr uint8_t kHairFrom = 13, kHairTo = 14, kSkinFrom = 9, kSkinTo = 12;
     constexpr int kHeadMost = 40; // a head no wider (its hair) than this: else not a head
     constexpr uint32_t kProgramFrom = 0x200000, kProgramTo = 0x280000;

@@ -280,6 +280,20 @@ constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
 // version "9 7 1 0 1 7" under it, centred on the same column), in eight copies
 constexpr uint32_t kBootTitles[] = {0x0236F3, 0x023762, 0x0237D1, 0x023840, 0x0238B1, 0x023920, 0x02398F, 0x0239FF};
 constexpr uint32_t kBootTitleSize = 41;
+// Scroll 1's texts (8-pixel letters): 022E4C writes text D1 (the table 023674 of word offsets; each line x, y, colour,
+// the letters, FE the next line, FF the end; D1 negative clears it, 022E90), each letter 0x3300 + its character, at
+// 906408 + x * 128 + y * 4 (022EC2: a column of 32 rows, a cell a code and its colour). The title's "PRESS 1P OR 2P
+// START" (text 0x17, by 00593E with the credits) at x 0x0E, row 0x16 (y 176), its colour 2 (scroll 1's page)
+// (scroll 1's letters in the graphics: 64 bytes a code, from the second 8 MB, each row's left half)
+constexpr uint32_t kScroll1Graphics = 0x800000;
+constexpr uint32_t kScroll1Cells = 0x906408, kScroll1Column = 128, kScroll1Row = 4;
+constexpr uint16_t kScroll1Letters = 0x3300;
+constexpr uint32_t kPressStartRow = 0x0247F3; // (the text's row byte)
+constexpr uint8_t kPressStartColumn = 0x0E, kPressStartLetters = 20, kPressStartLine = 0x16;
+// The objects' list each frame (03C0FA): its budget set (0x341, less 0x80 with the debug switches' bit 5), then from
+// 03C130 A4 at 708010, and the budget less 0x110 more when FF9E4E is set
+constexpr uint32_t kObjectListBegins = 0x03C130, kObjectListFirst = 0x708010, kObjectListMore = 0xFF9E4E;
+constexpr uint16_t kObjectListMoreBudget = 0x110;
 // --- Teams (PROGRESS.md "Teams") ---
 //
 // A team select slot (a flag's place) is turned into a country by the table FF8B50 points at (B50[slot]; the region's,
@@ -361,7 +375,14 @@ constexpr uint32_t kSmallFlags = 0x1E39B8, kNamePictures = 0x1E3EE8, kPortraitFl
 constexpr uint32_t kSmallFlagColours = 0x013200, kBigFlagColours = 0x01321A, kNameIndents = 0x013266,
                    kVsNameIndents = 0x0791F8;
 constexpr uint32_t kFramePieceAttributes = 6, kFramePiecePlace = 8, kFramePieceTile = 12;
-constexpr int kNameCentre = 47; // (the team select's names' middle, from their indents)
+// The team select's names: each name's picture placed so that its middle is at 40 (the frame's place); player 1's at x
+// 0x50 less the indent (045D2C), player 2's at 0x160 plus it (045D54): the names start at 81 (player 1's) and end at
+// 431 (player 2's). The indent is a byte's worth (045D4A loads the slot into the word's low byte). 045CFE the name's
+// object's handler
+constexpr int kNameMiddle = 40, kNameLeft = 81, kNameRight = 431, kNamePlayerOne = 0x50, kNamesMiddle = 0x100;
+constexpr uint32_t kTeamNameHandler = 0x045CFE;
+// (the yellow font's stop, its dot in columns 6-10)
+constexpr uint16_t kFontStop = 0x2132;
 // The score bar's name and small flag (012794 team 0's, 0127C8 team 1's): 16 bytes a country at 12D5A, two entries of
 // x, y (added to 0xE0C8/0xE138, 0x20B0: the y's bank bits too), tile, attributes. The results' small flag (078022: D7
 // the country, A3 a list its x and y are written in, the tile from 13234 then 0x114/0x115)
@@ -375,6 +396,12 @@ constexpr uint32_t kMadeFrames = kPortTables + 0x100;
 
 // Player 2's credit and Start while a game is played: joins, or a challenger (001EA2; on at 001EAE without it)
 constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
+// The players' prompts ("INSERT COIN", "PRESS START", "JOIN IN!"... from the table at 024C80: player 1's at the top
+// left, x 0x46, player 2's at the top right, 0x166): 8 entries kept at FF9E74 as the object list has them, copied into
+// it each frame at 03C45E
+constexpr uint32_t kPromptsCopied = 0x03C45E, kPrompts = 0xFF9E74;
+constexpr int kPromptEntries = 8;
+constexpr uint16_t kPromptRight = 0x100, kPromptTop = 0x30;
 // The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
 // 03CE22 team 0 player "1P", 03CE2A team 1 player "2P", 03CE32 team 0 CPU, 03CE3A team 1 CPU "COM"; 4 frames, by
 // FF06FA; one piece 3x1 blocks, palette 8 (attributes 0x208) at +34 - 0x18

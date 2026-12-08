@@ -464,6 +464,33 @@ namespace {
         return true;
     }
 
+    // 03C45E, the players' prompts copied into the object list (A4): player 2's (at the top right) left out while co-op
+    // is played, from its team select on (he plays already): an entry of nothing in its place
+    bool PromptsCopied(M68K &c) {
+        if (!g_mem.chosen || !SoccerOnly() || Ram8(kPlayersIn) == 0) {
+            return false;
+        }
+        for (int n = 0; n < kPromptEntries; n++) {
+            const uint32_t from = kPrompts + static_cast<uint32_t>(n) * 8, to = c.a[4] & 0xFFFFFF;
+            uint16_t entry[4] = {Ram16(from), Ram16(from + 2), Ram16(from + 4), Ram16(from + 6)};
+            const bool end = entry[1] >= 0x8000 || entry[3] >= 0xFF00;
+            if (!end && (entry[0] & 0x3FF) >= kPromptRight && (entry[1] & 0x3FF) < kPromptTop) {
+                entry[0] = 0;
+                entry[1] = 0x100;
+                entry[2] = 0;
+                entry[3] = 0;
+            }
+            for (int w = 0; w < 4; w++) {
+                c.Write(to + static_cast<uint32_t>(w) * 2, 1, entry[w]);
+            }
+            c.a[4] += 8;
+        }
+        c.a[6] = kPrompts + kPromptEntries * 8;
+        c.d[7] = (c.d[7] & 0xFFFF0000u) | 0xFFFF;
+        Return(c);
+        return true;
+    }
+
     // Palette 0x17: the markers' (8) with the ramp the "2P" marker is drawn in (1-6, "COM"'s blue: 1 the arrow's edge,
     // 2 the box behind the letters, 3 their outline, 5 the letters and the arrow) yellow on a gold box, to be read on the
     // grass; each colour's brightness as palette 8 has it
@@ -531,6 +558,7 @@ void CoopState(Archive &ar) {
 
 void RegisterCoop() {
     AddHook(HookAt(kBallMoves), "BallMoves", BallMoves);
+    AddHook(HookAt(kPromptsCopied), "PromptsCopied", PromptsCopied);
     AddHook(HookAt(kBallAims), "BallAims", BallAims);
     AddHook(HookAt(kBallLands), "BallLands", BallLands);
     AddHook(HookAt(kBallBounces), "BallBounces", BallBounces);

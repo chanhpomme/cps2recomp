@@ -67,6 +67,8 @@ Drawn TitleObject(M68K &c, uint32_t obj);
 void TitleFrame();
 // Each frame (and as a state is put back): the boot screen's title as Soccer only has it
 void TitleBeforeFrame();
+// The graphics as loaded: scroll 1's letters as object tiles (the title's "PRESS 1P OR 2P START" drawn as objects)
+void MakeLetterTiles(uint8_t *graphics, size_t size);
 void TitleState(Archive &ar);
 
 // attract.cpp
