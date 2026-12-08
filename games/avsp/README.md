@@ -29,6 +29,11 @@ program; what the program expects of the board is code written for this project,
 - **Three players at once**, each with a keyboard layout or a gamepad of their own. The board as it left the
   factory takes two; the Board page's **Players** setting lets a third join (on in Enhanced): three sharing one coin
   chute, or each with a chute of their own.
+- **Four players**, the port's own: the Board page's **Players** setting has "Four, one chute" and "Four, a chute
+  each" (the board's test menu has them too, in System Configuration). Four panels at the top of the screen where the
+  board has three, a "4P" cursor, its own credits with a chute each, a place in the high scores. At the character
+  select any character no one has chosen can be highlighted, and the first to choose one has it. The four meet the
+  enemies three would.
 - Plays with a keyboard, a gamepad or an arcade stick; every key and button can be changed, for each player, in the
   launcher, where the buttons are called what the game calls them: **Attack**, **Jump** and **Shoot**. On a gamepad
   they start on X, Y and the right shoulder, as the collection's other games have their first three buttons (in the
@@ -75,7 +80,7 @@ program; what the program expects of the board is code written for this project,
   940520). Some older collections have the set without its key file, or with older dumps of four graphics ROMs
   (`avp.14m`, `16m`, `18m`, `20m`): those will not do.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
-- For three players: three gamepads, or keys chosen for the second and third players on the Controllers page.
+- For three or four players: a gamepad each, or keys chosen for the other players on the Controllers page.
 
 ## Playing
 

@@ -20,6 +20,11 @@ bool ChoicesLeftOut();
 void ModesBeforeFrame(Machine &machine);
 void ModesFrame(Machine &machine);
 void ModesState(Archive &ar);
+void RegisterFour(); // four.cpp
+bool FourPlayers();
+void FourVideo(Machine &machine);
+void SetFourPlayers(bool four);
+uint32_t FourthChuteCredits();
 
 namespace {
     using namespace avsp;
@@ -33,7 +38,10 @@ namespace {
         uint32_t variable;
         const uint8_t *values; // the variable's value for each choice after "As the board is set"
     };
-    constexpr uint8_t kPlayerModes[] = {1, 0, 2}; // three on one chute, three with a chute each, two
+    // Three on one chute, three with a chute each, two; four on one chute, four with a chute each: the board's own
+    // modes 0-2, and four.cpp's (its test menu shows them too): 3 four with a chute each, 4 four on one
+    constexpr uint8_t kPlayerModes[] = {1, 0, 2, 4, 3};
+    constexpr uint8_t kFourChutes = 3, kFourOneChute = 4;
     constexpr uint8_t kDifficulties[] = {0, 1, 2, 3, 4, 5, 6, 7};
     constexpr uint8_t kExtends[] = {0, 1, 2, 3, 4, 5, 6, 7};
     constexpr uint8_t kLiveses[] = {4, 5, 6, 7, 0, 1, 2, 3};
@@ -60,10 +68,13 @@ namespace {
                 g_chosen = true;
             }
         }
-        // (as 003C5E works them out from the player mode)
+        // (as 003C5E works them out from the player mode, 003D3C-003D5A: the factory's 2 is two players on one chute;
+        // and four.cpp's 3 and 4, which 003C5E would take for two)
         const uint8_t mode = Ram8(kSetPlayerMode);
-        SetRam8(kOneChute, mode != 0 ? 1 : 0); // (003D3C-003D5A; the factory's 2 is two players on one chute)
-        SetRam8(kTwoPlayers, mode != 0 && mode != 1 ? 1 : 0);
+        const bool four = mode == kFourChutes || mode == kFourOneChute;
+        SetFourPlayers(four);
+        SetRam8(kOneChute, mode == 1 || mode == 2 || mode == kFourOneChute ? 1 : 0);
+        SetRam8(kTwoPlayers, mode == 2 ? 1 : 0);
     }
     bool SettingsRead(M68K &) {
         PutChoices();
@@ -78,8 +89,10 @@ namespace {
         // (Enhanced chooses the first after "As the board is set": three players, so that a third can join)
         game.features.push_back({"board_player_mode", kBoardPage, "Players",
                                  "How many can play at once, and whether they share one coin chute or have one each. A new board is "
-                                 "set for two; Enhanced lets a third join.",
-                                 kFeatureEnhanced, {kAsSet, "Three, one chute", "Three, a chute each", "Two"}});
+                                 "set for two; Enhanced lets a third join. Four is the port's own: the game was made for three (the "
+                                 "board's test menu has the four too).",
+                                 kFeatureEnhanced,
+                                 {kAsSet, "Three, one chute", "Three, a chute each", "Two", "Four, one chute", "Four, a chute each"}});
         game.features.push_back({"board_difficulty", kBoardPage, "Difficulty", "How hard the game is: 1 (easy) to 8 (hard). A new board: 4.", 0,
                                  {kAsSet, "1 (easy)", "2", "3", "4", "5", "6", "7", "8 (hard)"}});
         game.features.push_back({"board_extend", kBoardPage, "Extend", "The scores that give a life. A new board: only at 100,000.", 0,
@@ -112,6 +125,7 @@ namespace {
     }
 
     void Frame(Machine &machine) {
+        FourVideo(machine); // (four players: the "4P" cursor, drawn from the object list the board takes)
         // The test menu shows and saves the variables: the board's own go back while its switch is held, and the
         // choices come back when it is left (0B3C6A)
         if (g_chosen && machine.testSwitch) {
@@ -130,8 +144,9 @@ namespace {
         }
         if (FeatureOn("free_play")) {
             if (Ram8(kOneChute) != 0) {
-                if (Ram8(kCredits) < 3) {
-                    SetRam8(kCredits, 3); // (three: every player can join)
+                const uint8_t all = FourPlayers() ? 4 : 3; // (every player can join)
+                if (Ram8(kCredits) < all) {
+                    SetRam8(kCredits, all);
                 }
             } else {
                 for (int n = 0; n < kPlayers; n++) { // (a chute each: every player's own count)
@@ -139,9 +154,12 @@ namespace {
                         SetRam8(ChuteCredits(n), 1);
                     }
                 }
+                if (FourPlayers() && Ram8(FourthChuteCredits()) < 1) {
+                    SetRam8(FourthChuteCredits(), 1);
+                }
             }
         }
-        for (int n = 0; n < kPlayers; n++) {
+        for (int n = 0; n < (FourPlayers() ? kPlayers + 1 : kPlayers); n++) {
             const uint32_t p = Player(n);
             if (Ram8(p + kInPlay) != 1) {
                 continue;
@@ -167,6 +185,7 @@ void RegisterGame() {
     RegisterBoard();
     RegisterTitle();
     RegisterModes();
+    RegisterFour();
     game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin.", kFeatureEnhanced});
     game.features.push_back({"start_round", "Game", "Start at round",
                              "A new game starts at the beginning of the round chosen (the board starts at round 1).", 0,

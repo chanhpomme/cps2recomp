@@ -24,6 +24,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guess as guesser  # noqa: E402
 import m68k  # noqa: E402
 
+
+def path_list(value):
+    """A list of paths as build.mk joins them, with ':' (on Windows the native Python's os.pathsep is ';', so take both;
+    a drive's colon, followed by a slash, is not a separator)"""
+    return re.split(r"[;:](?![\\/])", value or "")
+
+
 ROUTINE_BLOCKS = 600      # a routine takes in at most this many blocks
 FILE_LINES = 12000        # about this many lines to a generated file
 
@@ -386,7 +393,7 @@ def main():
             if line:
                 entries.append(int(line, 16))
     hooks = set()
-    folders = [d for d in (args.hook_sources or "").split(os.pathsep) if d and os.path.isdir(d)]
+    folders = [d for d in path_list(args.hook_sources) if d and os.path.isdir(d)]
     if folders:
         # AddHook(0x1234, ...), AddRewrite(kName, ...) or HookAt(0x1234), with "kName = 0x1234" somewhere in the sources;
         # a place may be At(0x1234): where that place of the game the sources were written for is in this one
@@ -424,16 +431,16 @@ def main():
                     hooks.add(names[where])
                 else:
                     sys.exit("recomp: the sources hook %s, and nothing says where that is" % where)
-    for path in (args.hooks or "").split(os.pathsep):
+    for path in path_list(args.hooks):
         if path and os.path.exists(path):
             hooks |= {int(line, 16) for line in open(path).read().split()}
     hooks = sorted(hooks - {0})  # (0: a place the game does not have, lift.h's kNoPlace)
     watches = set()
-    for path in (args.watches or "").split(os.pathsep):
+    for path in path_list(args.watches):
         if path and os.path.exists(path):
             watches |= {int(line, 16) for line in open(path).read().split()}
     patches = set()
-    for path in (args.patches or "").split(os.pathsep):
+    for path in path_list(args.patches):
         if path and os.path.exists(path):
             patches |= {int(line, 16) for line in open(path).read().split()}
     entries += hooks  # (a hook's place is a place to translate from)
