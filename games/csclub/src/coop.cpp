@@ -1,0 +1,522 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Chanh Allaux
+//
+// Capcom Sports Club, Soccer only: 2P VS CPU, two players on one team (team 0, player 1's) against the CPU, through the
+// 1P PLAY tournament. The game plays it as 1P PLAY; the port lets player 2's controls through (FF8BDB bit 1) and says
+// which of team 0's characters each player controls (+02: 1 player 1, 2 player 2, 0 the CPU), in place of the game's
+// switching for team 0:
+//
+// - The one with the ball plays as usual. The other moves, volleys (B1) and switches (the fourth button): to the
+//   teammate in the direction held (a 90-degree cone, the nearest), or with none there or none held the one nearest the
+//   ball; never the ball's holder, the other player's, or the keeper. Defending or with the ball loose, both play fully
+//   and both switch; nothing switches by itself.
+// - A CPU teammate who gets the ball is taken by the player who last had it; the keeper holding it, by the player nearer
+//   him, who goes back to his own as the keeper lets it go.
+// - Kickoffs: the first of each match alternates, player 1 first; after a goal, the player who did not last have the
+//   ball kicks off.
+// - A pass (ground or lob) to the other player is magnetized: at the pass's speed it turns towards the receiver, as far
+//   as 4 degrees a frame and 90 in all, for 3 seconds at most, and only the receiver among his team catches it;
+//   opponents intercept it as usual. Past those, or the receiver tackled, it is a loose ball. Should the receiver switch
+//   away, the passer takes the one it goes to.
+// - The markers: player 1's "1P" (red), player 2's "2P" (yellow, palette 0x17), the CPU's "COM" (blue).
+//
+// Angles are worked out with integers only (online, the two machines must come out alike).
+#include "parts.h"
+#include "state.h"
+
+#include <cstdlib>
+
+namespace cps2recomp::csclub {
+
+namespace {
+    constexpr int kNone = -1;
+    constexpr int kPlayers = 2;
+
+    struct Memory {
+        bool chosen = false;   // the mode select's third entry chosen for this game
+        bool newMatch = false; // a match is about to start: its first kickoff to come
+        int8_t human[kPlayers] = {kNone, kNone}; // each player's character on team 0
+        int8_t lastHolder = 0;                   // the player who last had the ball
+        int8_t keeperBy = kNone;                 // the player on the keeper while he holds the ball
+        int8_t keeperBefore = kNone;             // ... and his character before
+        int8_t kicker = kNone;                   // the player taking this kickoff
+        int16_t matches = 0;                     // matches started (the first kickoff's turn)
+        bool switchHeld[kPlayers] = {};
+        bool switchPressed[kPlayers] = {};
+        // The magnetized pass
+        bool homing = false;
+        int8_t target = kNone; // the character it goes to
+        int8_t passer = kNone; // the player who passed it
+        int16_t homingFrames = 0;
+        int32_t turned = 0;       // in thousandths of a degree
+        int32_t homingSpeed = 0;  // the pass's speed as it was kicked (kept: the ground's friction does not slow it)
+    } g_mem;
+
+    constexpr int32_t kMostTurn = 4000, kMostTurned = 90000; // thousandths of a degree
+    constexpr int16_t kMostHoming = 180;                     // 3 seconds
+    // cos and sin of 4 degrees, as 16.16
+    constexpr int64_t kCos4 = 65376, kSin4 = 4572;
+
+    uint32_t Char(int index) {
+        return kTeam0 + static_cast<uint32_t>(index) * kCharSize;
+    }
+    int CharIndex(uint32_t slot) {
+        // (the ball's owner is a slot's low word)
+        const uint32_t at = 0xFF0000u | (slot & 0xFFFF);
+        if (at < kTeam0 || at >= kTeam0 + kTeamSize * kCharSize || (at - kTeam0) % kCharSize != 0) {
+            return kNone;
+        }
+        return static_cast<int>((at - kTeam0) / kCharSize);
+    }
+    int32_t PosX(uint32_t obj) {
+        return static_cast<int32_t>(Ram32(obj + kChrX));
+    }
+    int32_t PosY(uint32_t obj) {
+        return static_cast<int32_t>(Ram32(obj + kChrY));
+    }
+    int64_t Distance2(uint32_t a, uint32_t b) {
+        const int64_t dx = (PosX(a) - PosX(b)) >> 8, dy = (PosY(a) - PosY(b)) >> 8;
+        return dx * dx + dy * dy;
+    }
+    int64_t SquareRoot(int64_t v) {
+        if (v <= 0) {
+            return 0;
+        }
+        int64_t r = 0, bit = int64_t(1) << 62;
+        while (bit > v) {
+            bit >>= 2;
+        }
+        while (bit != 0) {
+            if (v >= r + bit) {
+                v -= r + bit;
+                r = (r >> 1) + bit;
+            } else {
+                r >>= 1;
+            }
+            bit >>= 2;
+        }
+        return r;
+    }
+
+    bool Active() {
+        if (!g_mem.chosen || !SoccerOnly() || Ram8(kTwoPlayers) != 0) {
+            return false;
+        }
+        const uint16_t mode = Ram16(kMatchMode);
+        return mode >= kModeBefore && mode <= kModeOver && Ram8(Char(0) + kChrActive) != 0;
+    }
+
+    // The ball: its state, and its holder on team 0 (kNone if none)
+    uint16_t BallState() {
+        return Ram16(kBall + kBallState);
+    }
+    int Team0Holder() {
+        if (BallState() != kBallHeldState || Ram8(kBall + kBallHeld) == 0) {
+            return kNone;
+        }
+        return CharIndex(Ram16(kBall + kBallOwner));
+    }
+    void MakeLoose() {
+        SetRam16(kBall + kBallState, kBallLoose);
+        SetRam8(kBall + kBallHeld, 0);
+        SetRam32(kBall + kBallGravity, kBallLooseGravity);
+        g_mem.homing = false;
+    }
+
+    // Team 0's controllers as the players have them
+    void ApplyControllers() {
+        for (int i = 0; i < kTeamSize; i++) {
+            const uint8_t controller = i == g_mem.human[0] ? 1 : i == g_mem.human[1] ? 2 : 0;
+            SetRam8(Char(i) + kChrController, controller);
+        }
+        SetRam8(kControlsIn, static_cast<uint8_t>(Ram8(kControlsIn) | 2));
+    }
+
+    bool FieldFree(int i, int forPlayer) {
+        return i >= 1 && i < kTeamSize && Ram8(Char(i) + kChrActive) != 0 && i != g_mem.human[1 - forPlayer] &&
+               i != Team0Holder();
+    }
+    // The free field player nearest a place (a slot), or kNone
+    int NearestFree(uint32_t to, int forPlayer, int except) {
+        int best = kNone;
+        int64_t bestDistance = 0;
+        for (int i = 1; i < kTeamSize; i++) {
+            if (i == except || !FieldFree(i, forPlayer)) {
+                continue;
+            }
+            const int64_t d = Distance2(Char(i), to);
+            if (best == kNone || d < bestDistance) {
+                best = i;
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+
+    // The fourth button: the teammate in the direction held (a 90-degree cone from the player's character, the nearest),
+    // else the one nearest the ball
+    void Switch(int p) {
+        const int now = g_mem.human[p];
+        const uint8_t stick = Ram8(p == 0 ? kControlsP1 : kControlsP2) & 0x0F;
+        const int64_t sx = ((stick & kStickRight) ? 1 : 0) - ((stick & kStickLeft) ? 1 : 0);
+        const int64_t sy = ((stick & kStickDown) ? 1 : 0) - ((stick & kStickUp) ? 1 : 0);
+        int pick = kNone;
+        if ((sx != 0 || sy != 0) && now != kNone) {
+            int64_t bestDistance = 0;
+            for (int i = 1; i < kTeamSize; i++) {
+                if (i == now || !FieldFree(i, p)) {
+                    continue;
+                }
+                const int64_t dx = (PosX(Char(i)) - PosX(Char(now))) >> 8, dy = (PosY(Char(i)) - PosY(Char(now))) >> 8;
+                // (within 45 degrees of the stick: the angle's cosine at least 1/sqrt(2))
+                const int64_t dot = dx * sx + dy * sy;
+                if (dot <= 0 || 2 * dot * dot < (dx * dx + dy * dy) * (sx * sx + sy * sy)) {
+                    continue;
+                }
+                const int64_t d = dx * dx + dy * dy;
+                if (pick == kNone || d < bestDistance) {
+                    pick = i;
+                    bestDistance = d;
+                }
+            }
+        }
+        if (pick == kNone) {
+            pick = NearestFree(kBall, p, now);
+        }
+        if (pick != kNone) {
+            g_mem.human[p] = static_cast<int8_t>(pick);
+        }
+    }
+
+    // Who has the ball, the keeper, kickoffs, the magnetized pass's start and its receiver switching away
+    void Possession() {
+        const int holder = Team0Holder();
+        // The keeper let go of it: his player back to his own
+        if (g_mem.keeperBy != kNone && holder != 0) {
+            const int p = g_mem.keeperBy;
+            int back = g_mem.keeperBefore;
+            if (back < 1 || back == g_mem.human[1 - p] || back == holder) {
+                back = NearestFree(kBall, p, kNone);
+            }
+            g_mem.human[p] = static_cast<int8_t>(back);
+            g_mem.keeperBy = kNone;
+        }
+        if (holder == 0 && g_mem.keeperBy == kNone) {
+            // The keeper holding it: the player nearer him
+            int p = 0;
+            if (g_mem.human[1] != kNone &&
+                (g_mem.human[0] == kNone || Distance2(Char(g_mem.human[1]), Char(0)) < Distance2(Char(g_mem.human[0]), Char(0)))) {
+                p = 1;
+            }
+            g_mem.keeperBefore = g_mem.human[p];
+            g_mem.keeperBy = static_cast<int8_t>(p);
+            g_mem.human[p] = 0;
+            g_mem.lastHolder = static_cast<int8_t>(p);
+        } else if (holder != kNone && holder != 0) {
+            if (holder == g_mem.human[0]) {
+                g_mem.lastHolder = 0;
+            } else if (holder == g_mem.human[1]) {
+                g_mem.lastHolder = 1;
+            } else {
+                // A CPU teammate: the player who last had the ball takes him
+                g_mem.human[g_mem.lastHolder] = static_cast<int8_t>(holder);
+            }
+        }
+    }
+
+    void Kickoff() {
+        const uint16_t mode = Ram16(kMatchMode);
+        if (mode == kModeBefore) {
+            g_mem.human[0] = kKicker;
+            g_mem.human[1] = kKicker - 1;
+            g_mem.keeperBy = kNone;
+            g_mem.homing = false;
+        }
+        const bool waiting = mode == kModeKickoffWait && Ram8(kKickPhase) == 0 && Ram8(kKickTaken) == 0;
+        if (!waiting) {
+            g_mem.kicker = kNone;
+            return;
+        }
+        if (g_mem.kicker == kNone) {
+            const bool ours = Ram8(kKickTeam) == 0;
+            int kicker = 1 - g_mem.lastHolder;
+            if (g_mem.newMatch) {
+                kicker = g_mem.matches % 2;
+                g_mem.matches++;
+                g_mem.newMatch = false;
+            }
+            if (!ours) {
+                return;
+            }
+            g_mem.kicker = static_cast<int8_t>(kicker);
+            g_mem.human[kicker] = kKicker;
+            if (g_mem.human[1 - kicker] < 1 || g_mem.human[1 - kicker] == kKicker) {
+                g_mem.human[1 - kicker] = kKicker - 1;
+            }
+            g_mem.lastHolder = static_cast<int8_t>(kicker);
+        }
+        // (only the kicker's controls pass during the wait: 03ED96)
+        SetRam8(kKickPlayer, static_cast<uint8_t>(g_mem.kicker + 1));
+    }
+
+    void Magnet() {
+        const uint16_t state = BallState();
+        if (g_mem.homing) {
+            if (state != kBallPassed) {
+                g_mem.homing = false;
+                return;
+            }
+            const int receiver = 1 - g_mem.passer;
+            if (g_mem.human[receiver] != g_mem.target) {
+                // The receiver switched away: the passer takes the one it goes to
+                g_mem.human[g_mem.passer] = g_mem.target;
+            }
+            if (Ram8(Char(g_mem.target) + kChrState) == kChrTackled) {
+                MakeLoose();
+            }
+            return;
+        }
+        if (state != kBallPassed) {
+            return;
+        }
+        const int to = CharIndex(Ram16(kBall + kBallOwner));
+        const int passer = g_mem.lastHolder;
+        // (a kickoff's pass is the game's: it reaches player 3 as play begins, the receiver frozen till then)
+        if (to == kNone || to == 0 || g_mem.human[1 - passer] != to || Ram16(kMatchMode) != kModePlay) {
+            return;
+        }
+        g_mem.homing = true;
+        g_mem.target = static_cast<int8_t>(to);
+        g_mem.passer = static_cast<int8_t>(passer);
+        g_mem.homingFrames = 0;
+        g_mem.turned = 0;
+        const int64_t vx = static_cast<int32_t>(Ram32(kBall + kBallVX)), vy = static_cast<int32_t>(Ram32(kBall + kBallVY));
+        g_mem.homingSpeed = static_cast<int32_t>(SquareRoot(vx * vx + vy * vy));
+    }
+
+    // 06467A, the ball's frame: the magnetized pass turned towards its receiver (the game's own aiming off)
+    bool BallMoves(M68K &) {
+        if (!g_mem.homing || !Active() || BallState() != kBallPassed) {
+            return false;
+        }
+        if (++g_mem.homingFrames > kMostHoming) {
+            MakeLoose();
+            return false;
+        }
+        const uint32_t target = Char(g_mem.target);
+        const int64_t vx = static_cast<int32_t>(Ram32(kBall + kBallVX)), vy = static_cast<int32_t>(Ram32(kBall + kBallVY));
+        const int64_t dx = (PosX(target) - static_cast<int32_t>(Ram32(kBall + kBallX))) >> 8;
+        const int64_t dy = (PosY(target) - static_cast<int32_t>(Ram32(kBall + kBallY))) >> 8;
+        const int64_t speed = SquareRoot(vx * vx + vy * vy), distance = SquareRoot(dx * dx + dy * dy);
+        const int64_t keep = g_mem.homingSpeed;
+        if (speed == 0 || distance == 0 || keep == 0) {
+            return false;
+        }
+        const int64_t cross = vx * dy - vy * dx, dot = vx * dx + vy * dy;
+        // The angle between them, in thousandths of a degree (small: its sine)
+        int64_t angle = std::llabs(cross) * 57296 / (speed * distance);
+        if (dot < 0) {
+            angle = 180000 - angle;
+        }
+        int64_t nx, ny;
+        if (angle <= kMostTurn) {
+            nx = dx * keep / distance;
+            ny = dy * keep / distance;
+        } else {
+            const int64_t s = cross >= 0 ? kSin4 : -kSin4;
+            nx = ((vx * kCos4 - vy * s) >> 16) * keep / speed;
+            ny = ((vx * s + vy * kCos4) >> 16) * keep / speed;
+            angle = kMostTurn;
+        }
+        g_mem.turned += static_cast<int32_t>(angle);
+        if (g_mem.turned > kMostTurned) {
+            MakeLoose();
+            return false;
+        }
+        SetRam32(kBall + kBallVX, static_cast<uint32_t>(static_cast<int32_t>(nx)));
+        SetRam32(kBall + kBallVY, static_cast<uint32_t>(static_cast<int32_t>(ny)));
+        return false;
+    }
+
+    // 064DFA, the game aiming a pass at its receiver: not a magnetized one (it turns as far as 4 degrees a frame)
+    bool BallAims(M68K &c) {
+        if (!g_mem.homing || !Active()) {
+            return false;
+        }
+        Return(c);
+        return true;
+    }
+
+    // 0654E6, a pass landing (loose): a magnetized one goes on to its receiver
+    bool BallLands(M68K &c) {
+        if (!g_mem.homing || !Active()) {
+            return false;
+        }
+        Return(c);
+        return true;
+    }
+
+    // 065000, a ball bouncing: a magnetized pass bounces on, still a pass (the game makes it loose)
+    bool BallBounces(M68K &c) {
+        if (!g_mem.homing || !Active()) {
+            return false;
+        }
+        SetRam32(kBall + kBallVZ, c.d[0]);
+        SetRam32(kBall + kBallGravity, kBallLooseGravity);
+        Return(c);
+        return true;
+    }
+
+    // 03E3FA, a character touching the ball: of team 0, only the receiver catches a magnetized pass
+    bool BallTouch(M68K &c) {
+        if (!g_mem.homing || !Active()) {
+            return false;
+        }
+        const int who = CharIndex(c.a[6]);
+        if (who == kNone || who == g_mem.target) {
+            return false;
+        }
+        c.pc = kBallTouchNone;
+        return true;
+    }
+
+    // 03920C, the controls let through: the one without the ball while his teammate has it only moves, volleys and
+    // switches (B2 and B3 held back)
+    bool ControlsCopy(M68K &) {
+        if (!Active()) {
+            return false;
+        }
+        const int holder = Team0Holder();
+        for (int p = 0; p < kPlayers; p++) {
+            if (holder != kNone && holder == g_mem.human[1 - p]) {
+                const uint32_t at = p == 0 ? kControlsP1 : kControlsP2;
+                SetRam8(at, static_cast<uint8_t>(Ram8(at) & ~(kButton2 | kButton3)));
+            }
+        }
+        return false;
+    }
+
+    // 049B9E and 049BA6, the game's switching for team 0: given the stick of the player with the ball (the pass's target
+    // follows it), then the players' characters put back
+    bool Team0Switches(M68K &) {
+        if (!Active()) {
+            return false;
+        }
+        const int p = Team0Holder() != kNone && Team0Holder() == g_mem.human[1] ? 1 : 0;
+        SetRam16(kSwitchControls, Ram16(p == 0 ? kControlsP1 : kControlsP2));
+        return false;
+    }
+    bool Team0Switched(M68K &) {
+        if (Active()) {
+            ApplyControllers();
+        }
+        return false;
+    }
+
+    // 03ED9C, the kickoff's wait: forced at its end into the kicker's controls (the game forces player 1's)
+    bool KickoffWait(M68K &) {
+        if (Active() && g_mem.kicker == 1 && Ram8(kKickTaken) == 0 && Ram16(kKickWait) == 1) {
+            SetRam8(kControlsP2Copy, kButton2);
+        }
+        return false;
+    }
+
+    // 001EA2, player 2's Start during a game: none (he plays already)
+    bool JoinPlayer2(M68K &c) {
+        if (!g_mem.chosen || !SoccerOnly()) {
+            return false;
+        }
+        c.pc = kJoinPlayer2Not;
+        return true;
+    }
+
+    // 03C952, the marker over a controlled character: player 2's on team 0 "2P", yellow (palette 0x17)
+    bool Marker(M68K &c) {
+        const uint32_t who = c.a[6] & 0xFFFFFF;
+        if (!Active() || Ram8(who + kChrTeam) != 0 || Ram8(who + kChrController) != 2) {
+            return false;
+        }
+        const uint16_t tile = ProgramWord(kMarkerTwo + Ram16(kMarkerFrame));
+        const int x = static_cast<int16_t>(Ram16(who + kObjScreenX)) - 0x18;
+        const int y = 0x100 - static_cast<int16_t>(Ram16(who + kObjScreenY)) - 0x44;
+        PutPiece(c, x, y, tile, static_cast<uint16_t>(0x200 | kMarkerTwoPalette), false);
+        Return(c);
+        return true;
+    }
+
+    // Palette 0x17: the markers' (8) with the ramp the "2P" marker is drawn in (1-6, "COM"'s blue: 1 the arrow's edge,
+    // 2 the box behind the letters, 3 their outline, 5 the letters and the arrow) yellow on a gold box, to be read on the
+    // grass; each colour's brightness as palette 8 has it
+    void YellowMarkerPalette() {
+        static constexpr uint16_t kYellow[6] = {0x730, 0xB60, 0xE90, 0xFF0, 0xFF6, 0xFFF};
+        for (uint32_t n = 0; n < 16; n++) {
+            const uint16_t colour = Ram16(kObjectPalettes + kMarkerPalette * 32u + n * 2);
+            const uint16_t yellow =
+                n >= 1 && n <= 6 ? static_cast<uint16_t>((colour & 0xF000) | kYellow[n - 1]) : colour;
+            SetRam16(kObjectPalettes + kMarkerTwoPalette * 32u + n * 2, yellow);
+        }
+    }
+} // namespace
+
+void CoopChosen(bool on) {
+    g_mem.chosen = on;
+    g_mem.human[0] = kKicker;
+    g_mem.human[1] = kKicker - 1;
+    g_mem.matches = 0;
+    g_mem.lastHolder = 0;
+    g_mem.homing = false;
+}
+
+Drawn CoopObject(M68K &, uint32_t) {
+    return Drawn::AsIs;
+}
+
+void CoopBeforeFrame(const uint16_t *players) {
+    for (int p = 0; p < kPlayers; p++) {
+        const bool held = (players[p] & kKick1) != 0;
+        g_mem.switchPressed[p] = held && !g_mem.switchHeld[p];
+        g_mem.switchHeld[p] = held;
+    }
+}
+
+void CoopFrame() {
+    if (g_mem.chosen && SoccerOnly() && Ram16(kMatchMode) == kModeBefore) {
+        g_mem.newMatch = true;
+    }
+    if (!Active()) {
+        return;
+    }
+    Kickoff();
+    Possession();
+    Magnet();
+    const int holder = Team0Holder();
+    for (int p = 0; p < kPlayers; p++) {
+        if (g_mem.switchPressed[p] && g_mem.kicker == kNone && g_mem.keeperBy != p &&
+            (holder == kNone || holder != g_mem.human[p])) {
+            Switch(p);
+        }
+    }
+    ApplyControllers();
+    YellowMarkerPalette();
+}
+
+void CoopState(Archive &ar) {
+    ar.Mark(0x4353434F); // CSCO
+    ar.Pod(g_mem);
+}
+
+void RegisterCoop() {
+    AddHook(HookAt(kBallMoves), "BallMoves", BallMoves);
+    AddHook(HookAt(kBallAims), "BallAims", BallAims);
+    AddHook(HookAt(kBallLands), "BallLands", BallLands);
+    AddHook(HookAt(kBallBounces), "BallBounces", BallBounces);
+    AddHook(HookAt(kBallTouch), "BallTouch", BallTouch);
+    AddHook(HookAt(kControlsCopy), "ControlsCopy", ControlsCopy);
+    AddHook(HookAt(kTeam0Switches), "Team0Switches", Team0Switches);
+    AddHook(HookAt(kTeam0Switched), "Team0Switched", Team0Switched);
+    AddHook(HookAt(kKickoffWaitControls), "KickoffWait", KickoffWait);
+    AddHook(HookAt(kJoinPlayer2), "JoinPlayer2", JoinPlayer2);
+    AddHook(HookAt(kMarker), "Marker", Marker);
+}
+
+} // namespace cps2recomp::csclub

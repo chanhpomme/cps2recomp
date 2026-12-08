@@ -132,8 +132,121 @@ constexpr uint32_t kObjKind = 0x02; // byte: which kind of its routine's objects
 constexpr uint8_t kSportLogoSmall = 1, kSmallLogoClub = 1;
 // The game select's panels: one object each, with this routine, its kObjIndex its place (kPlace...); each draws its
 // whole panel (border, picture and logo) from one frame: 1F7DC0 tennis (88 pieces), 1F7D00 soccer (100), 1F7C30
-// basketball (92). The screen's other objects: its heading (handler 00354E, frame 1F6E0C), the countdown's digits
-// (0033DC, frames 0034CC and 003520, low ROM) and "INSERT COIN" / "JOIN IN!" (00354E, 003692).
+// basketball (92). The screen's other objects: its heading plate (handler 00354E kind 1, frame 1F6E0C) and "GAME SELECT"
+// on it (00354E, 003692), the countdown's digits (0033DC, frames 0034CC and 003520, low ROM).
 constexpr uint32_t kPanelHandler = 0x002F24;
+
+
+// --- The mode select (1P PLAY / 2P VS; Soccer only adds 2P VS CPU) ---
+
+// The cursor (word, -0x7F44(a5)): 0 1P PLAY, 2 2P VS; the port's third, 4, 2P VS CPU. Moved by left (002CBA) and right
+// (002CAA), each an eori #2, then the palettes again (002F06) and a sound (006202); chosen at 002D96 (non-zero: 2P VS:
+// BF1 2, BDC and BDB 3, BE1 2, C00 at random).
+constexpr uint32_t kModeCursor = 0xFF00BC;
+constexpr uint16_t kModeOnePlayer = 0, kModeVersus = 2, kModeCoop = 4;
+constexpr uint32_t kModeRight = 0x002CAA, kModeRightOn = 0x002CB4, kModeLeft = 0x002CBA, kModeLeftOn = 0x002CC4;
+constexpr uint32_t kModePalettes = 0x002F06, kModeChosen = 0x002D96;
+// Its set-up has made its objects (002B96-002C44), the select task in A6 just after
+constexpr uint32_t kModeSetUpDone = 0x002C48;
+// A panel: routine 0030C8, kObjIndex 0 1P's picture (frame 1F89F0, palettes 0-2), 1 1P's border and "1P PLAY" (1F8A70,
+// palette 3), 2 2P's border and "2P VS" (1F8ACC, palette 7), 3 2P's picture (1F8A34, palettes 4-6); +2F from the table at
+// 003142 (0, 3, 7, 4). Each 128 pixels wide; +58 its x when settled (1P 0xC4, 2P 0x13C), x = +58 and a swing when not
+// chosen, y = 0x90 - (+28 >> 1), +28 going to 0 when chosen, 0xF when not (003152: chosen if (index & 2) is the cursor:
+// 00316A, else 003186). +28 under 5: drawn in front (011CF4), else behind (011CDA).
+constexpr uint32_t kPanelHandlerMode = 0x0030C8, kPanelSettledX = 0x58, kPanelRise = 0x28;
+constexpr uint32_t kPanelChooses = 0x003152, kPanelChosen = 0x00316A, kPanelNotChosen = 0x003186;
+constexpr int16_t kPanelLeftX = 0x88, kPanelMiddleX = 0x100, kPanelRightX = 0x178;
+// The palettes 002F06 loads (by 02639E, from the table at 004398 for the cursor 0, 0043B8 for another): the 2P picture's
+// bright CA34, dim CAF4 (palettes 4-6), its border dim CB54 (7; chosen, it flashes through CB74-CBD4: 002CCA)
+constexpr uint32_t kVersusPictureDim = 0x00CAF4, kVersusBorderDim = 0x00CB54;
+constexpr uint8_t kVersusPicturePalette = 4, kVersusBorderPalette = 7;
+// The third panel's palettes (unused on this screen), its picture's and its border's: the 2P panel's, 0x10 on
+constexpr uint8_t kCoopPaletteAdd = 0x10;
+// The object pool's allocator: a free slot in A0, D0 1; none: Z (its count of free slots at FFA6C6)
+constexpr uint32_t kTakeObject = 0x011D28, kFreeObjects = 0xFFA6C6;
+// The yellow italic 16-pixel font (palette 0x11): 0-9 at 2100, A-Z at 210A; "CPU" 210C 2119 211E
+constexpr uint16_t kFontYellow = 0x2100;
+constexpr uint8_t kTextPalette = 0x11;
+// Where objects' places go in the object list: x + 0x34(a6) | FFA6B6 (the bank, copied to FF06F6), y 0x100 - (0x36(a6) - y -
+// FF06EC), its budget (FF8C70) less one a piece
+constexpr uint32_t kObjListBank = 0xFFA6B6, kObjListCameraY = 0xFF06EC, kObjBudget = 0xFF8C70;
+constexpr uint32_t kObjScreenX = 0x34, kObjScreenY = 0x36;
+
+// --- A soccer match (Kick Stars; PROGRESS.md "Soccer match") ---
+
+constexpr uint32_t kTeam0 = 0xFFABFE, kTeam1 = 0xFFB0FE, kCharSize = 0x100;
+constexpr int kTeamSize = 5; // 0 the keeper, 1-4 field players
+constexpr uint32_t kChrActive = 0x00, kChrController = 0x02, kChrState = 0x0A, kChrX = 0x20, kChrZ = 0x24,
+                   kChrY = 0x28, kChrTeam = 0x6D;
+constexpr uint8_t kChrTackled = 0x0C; // +0A: knocked down by a slide tackle (03E5EE)
+constexpr uint32_t kBall = 0xFFB5FE;
+constexpr uint32_t kBallX = 0x20, kBallZ = 0x24, kBallY = 0x28, kBallVX = 0x38, kBallVY = 0x48, kBallGravity = 0x44,
+                   kBallOwner = 0x54, kBallHeld = 0x6B, kBallTeam = 0x6D, kBallState = 0xA8;
+// (+A8 a word: 0 still, 1 loose, 2 held, 3 a pass in flight, 4 a shot; +44 a long, +54 a word: a character's slot)
+constexpr uint16_t kBallLoose = 1, kBallHeldState = 2, kBallPassed = 3, kBallShot = 4;
+constexpr uint32_t kBallLooseGravity = 0x6000;
+// A pass that lands goes loose here (state 1, gravity 0x6000: 0654E6); the game's own aiming of a pass at its receiver,
+// every +C8 frames, +C4 times (064DFA)
+constexpr uint32_t kBallLands = 0x0654E6;
+// A ball bouncing (064FC8, the ground's friction by 06502E): its rise (D0 into +40), gravity 0x6000, then loose unless a
+// shot (065000-06501C)
+constexpr uint32_t kBallBounces = 0x065000;
+// The game's aiming of a pass at its receiver (+54), from each kind's flight (0648F8-0649B6: every +C8 frames, +C4 times;
+// +C0 the flight's frames, at 0 a ground pass is loose: 064970 → 0654E6)
+constexpr uint32_t kBallAims = 0x064DFA;
+constexpr uint32_t kBallVZ = 0x40;
+// Game mode (word): 8 before the match, 0xC the kickoff set up, 0x10 the kickoff's wait or a goal, 0x14 play, 0x18 over
+constexpr uint32_t kMatchMode = 0xFF8000;
+constexpr uint16_t kModeBefore = 0x08, kModeKickoffSetUp = 0x0C, kModeKickoffWait = 0x10, kModePlay = 0x14,
+                   kModeOver = 0x18;
+// The kickoff: the team kicking (CAF), its player (DA5, 1 or 2: only that player's controls during the wait, 03ED96),
+// 0 kickoff / 4 goal (DA6), taken (DAD), the wait's frames (FF070C: at 1 the kick is forced, 03EDAC, into P1's)
+constexpr uint32_t kKickTeam = 0xFF8CAF, kKickPlayer = 0xFF8DA5, kKickPhase = 0xFF8DA6, kKickTaken = 0xFF8DAD,
+                   kKickWait = 0xFF070C;
+constexpr int kKicker = 4;   // field player 4 kicks off, a ground pass to 3
+constexpr uint32_t kKickoffWaitControls = 0x03ED9C;
+// Players in (bit 0 P1's team, bit 1 P2's), whose controls pass (bits), 1P/challenger/2P VS (0, 1, 2)
+constexpr uint32_t kPlayersIn = 0xFF8BDC, kControlsIn = 0xFF8BDB, kTwoPlayers = 0xFF8BF1;
+constexpr uint32_t kControlsP1 = 0xFF8B32, kControlsP2 = 0xFF8B34; // now, before; bits 0-3 right left down up, 4-6 B1-B3
+constexpr uint8_t kStickRight = 1, kStickLeft = 2, kStickDown = 4, kStickUp = 8, kButton2 = 0x20, kButton3 = 0x40;
+constexpr uint32_t kControlsCopy = 0x03920C; // into FF8C98/FF8C9A, each character's +5E by its +02
+constexpr uint32_t kControlsP1Copy = 0xFF8C98, kControlsP2Copy = 0xFF8C9A;
+// The switching task, team 0's turn: its controls word FF0A60 (P1's), then 049C96 with A6 = FFB70E; back at 049BA6
+constexpr uint32_t kTeam0Switches = 0x049B9E, kTeam0Switched = 0x049BA6, kSwitchControls = 0xFF0A60;
+// A character touching the ball (A6 the character, A4 the ball): a pass in flight (state 3) is caught by any of the
+// passer's teammates (03E3FA); refused by its way out, an rts (03E1EC)
+constexpr uint32_t kBallTouch = 0x03E3FA, kBallTouchNone = 0x03E1EC;
+constexpr uint32_t kBallMoves = 0x06467A; // the ball each frame
+// Player 2's credit and Start while a game is played: joins, or a challenger (001EA2; on at 001EAE without it)
+constexpr uint32_t kJoinPlayer2 = 0x001EA2, kJoinPlayer2Not = 0x001EAE;
+// The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
+// 03CE22 team 0 player "1P", 03CE2A team 1 player "2P", 03CE32 team 0 CPU, 03CE3A team 1 CPU "COM"; 4 frames, by
+// FF06FA; one piece 3x1 blocks, palette 8 (attributes 0x208) at +34 - 0x18
+constexpr uint32_t kMarker = 0x03C952, kMarkerFrame = 0xFF06FA;
+constexpr uint32_t kMarkerOne = 0x03CE22, kMarkerTwo = 0x03CE2A, kMarkerCom = 0x03CE3A;
+constexpr uint8_t kMarkerPalette = 8, kMarkerTwoPalette = 0x17;
+
+// --- The attract mode (its task at 02508C, after the warnings) ---
+//
+// Three loops, alike but for their sport (soccer, tennis, basketball), then again (0252B8). Each: the opening (Capcom
+// Sports Club's bubbles), the sport previews, the title (025792), a fade (026058), a sport's demonstration, its
+// ranking, a fade, the winnings of all three sports, a fade (025FFA). The previews, in every loop (025110, 0251B0,
+// 025250): a sport's name in letters (02599A soccer, 0259A8 tennis, 0259B6 basketball; their sound by 0063CC) then its
+// logo, with the characters of the sports shown so far (025AFE, 025B0C, 025B1A; their name by 0063E0); before
+// basketball's logo, the title's galaxy loaded (025C48, which the title does again, 0257D8). The calls after the soccer
+// preview (tennis's letters on) and where the previews end (the title next):
+constexpr uint32_t kOtherPreviews1 = 0x025118, kOtherPreviews2 = 0x0251B8, kOtherPreviews3 = 0x025258;
+constexpr uint32_t kPreviewsDone1 = 0x02512C, kPreviewsDone2 = 0x0251CC, kPreviewsDone3 = 0x02526C;
+// A logo's frames (word, -0x7DAE(a5)): 0x58, 0x68 for the last (basketball's, which also tells its characters, +4 of
+// their objects, by D3 = 1); 025B8E makes a character's object (each sport's up to the shown one), 025BFC counts the
+// frames down. At the end the last logo stays (025C02: an rts) where the others wipe out (025C0C)
+constexpr uint32_t kLogoCharacters = 0x025B8E, kLogoFrames = 0x025BFC, kLogoFramesLeft = 0xFF0252;
+constexpr uint16_t kLogoLastExtra = 0x10;
+// The demonstrations (600 frames of a sport's game run by itself: its task 0x80 from 039116 soccer, 079426 tennis,
+// 140432 basketball) and the sport's ranking (by 032662, the sport in FF8BF2); 025968 the winnings of all three (its
+// sport 3)
+constexpr uint32_t kDemoSoccer = 0x025872, kDemoTennis = 0x0258A0, kDemoBasketball = 0x0258CE;
+constexpr uint32_t kRankingSoccer = 0x02594A, kRankingTennis = 0x025954, kRankingBasketball = 0x02595E;
+constexpr uint32_t kWinnings = 0x025968;
 
 } // namespace cps2recomp::csclub

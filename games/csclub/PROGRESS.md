@@ -16,9 +16,39 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   music (1) 75 frames later (both written into the sound queue: `QueueSound`; the wait is in the state). Start goes
   straight to the mode select: the game select chooses soccer by itself, and it and Kick Stars' logo screen are run
   unseen (`SetFastForward`, kept in the state). The mode select shows only Kick Stars' little logo (Capcom Sports Club's,
-  bottom left, is passed over).
-- Not done: buttons are named `A | B | C` (not yet checked against the game); no cheats, board options, modes,
-  README, movies; `check-rollback` and `check-online` not run.
+  bottom left, is passed over). The attract mode shows soccer alone ([src/attract.cpp](src/attract.cpp)): in each of its
+  three loops the soccer preview only (its name, then Kick Stars' logo, which ends as basketball's did, the title
+  next), soccer's demonstration and ranking (the board's second and third loops are tennis's and basketball's), and
+  not the winnings of all three sports. The opening (Capcom Sports Club's bubbles) is as the board has it.
+- **2P VS CPU** (part of Soccer only; [src/coop.cpp](src/coop.cpp), the mode select in [src/select.cpp](src/select.cpp)):
+  a third panel on the mode select (the 2P VS panel again, "CPU" over it, palettes 0x14-0x17 of its own), played as
+  1P PLAY (the tournament) with player 2 on player 1's team. The port says which of team 0's characters each player
+  controls (+02), in place of the game's switching for team 0: the one with the ball plays as usual, the other moves,
+  volleys (B1) and switches (the fourth button: the teammate in the direction held, a 90-degree cone, else the one
+  nearest the ball). A CPU teammate who gets the ball goes to the player who last had it; the keeper holding it, to the
+  player nearer him. Kickoffs: the first of each match alternates (player 1 first), after a goal the player who did not
+  last have the ball. A pass (ground or lob) to the other player is magnetized: at the pass's own speed (kept), turning
+  at most 4 degrees a frame and 90 in all, 3 seconds at most, only the receiver of his team catching it, opponents
+  intercepting as usual; past those, or the receiver tackled, loose. Markers: "1P" red, "2P" yellow (palette 0x17, palette
+  8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
+- The buttons: Shoot | Pass | Tackle | Switch (game.cfg); the fourth is the port's (the game never reads it).
+- Checked: the mode select's three panels and cursor (round both ways), co-op matches with made-up play for both
+  players (six 20,000-frame movies: 47 magnetized passes, 41 caught by their receiver, 4 volleyed, 1 loose at 90
+  degrees; the control rules held on every frame of play), Switch's directions, `check-rollback`, and a rollback test
+  over 9,000 frames of a co-op movie (straight and rolled back identical); the attract mode in Soccer only over 16,000
+  frames (shots: three loops of soccer, the demonstrations on different pitches), rolled back over 15,000 frames with
+  made-up controls (1,082 rollbacks, identical). Not done: cheats, board options, other modes,
+  README; `check-online` not run.
+
+## The sources
+
+- `parts.h`: what the parts share; `csclub.h`: the map, as constants.
+- `game.cpp`: the feature, the hooks shared by parts (the draw routine 03C552: each part says what it makes of an
+  object; the palette loader 02639E), `PutPiece` (a piece into the object list, through the bus: object memory is not
+  work RAM), the frame and the state.
+- `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the title as Kick Stars'. `select.cpp`: the game
+  select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
+  CPU.
 - Not verified: what the select does once soccer is cleared (the cursor is kept on soccer: the board would move it
   to a sport left); the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
   frames do not reach Start.
@@ -82,6 +112,18 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `002782`-`0027A4` | Game select start: cursor 1 (soccer), else the first sport not cleared |
 | `002EB4` | Cursor place → sport's bit in `FF8BA0` |
 | `001E12`, `001F18` | Clear `FF8BA0` (a game begins) |
+| `002C48` | The mode select's objects made. Hooked: `ModeSetUpDone` (the third panel's two objects, its palettes) |
+| `003152` | A panel chosen or not. Hooked: `PanelChooses` (the third's by the cursor 4) |
+| `002CAA`, `002CBA` | The mode select's right and left. Hooked: `ModeRight`, `ModeLeft` (three, round) |
+| `002D96` | The mode chosen. Hooked: `ModeChosen` (4: 1P PLAY with co-op) |
+| `03920C` | The controls let through. Hooked (co-op): B2/B3 held back for the player whose teammate has the ball |
+| `049B9E`, `049BA6` | Team 0's switching. Hooked (co-op): the stick of the player with the ball; the players' characters back |
+| `03E3FA` | A character touching the ball. Hooked (co-op): only the receiver of his team catches a magnetized pass |
+| `06467A` | The ball each frame. Hooked (co-op): the magnetized pass turned (integers: cos/sin of 4° as 16.16) |
+| `064DFA`, `0654E6`, `065000` | Aiming, landing loose, bouncing loose. Hooked (co-op): not for a magnetized pass |
+| `03ED9C` | The kickoff's wait. Hooked (co-op): its forced kick into player 2's controls when he kicks off |
+| `001EA2` | Player 2 joining. Hooked (co-op): not |
+| `03C952` | A marker. Hooked (co-op): player 2's on team 0 "2P" in palette 0x17 |
 | `0026E4` | The select task's step (`+0x10`): 0 `002700` game select set up (hooked: `SelectSetUp`, the unseen run begins), 4 `00295A` game select, 8 `002B12` a sport chosen, 0xC `002B96` mode select set up, 0x10 `002C60` mode select, 0x14 `002D22` |
 | `0029A6` | Game select: the controls just read into D7 (buttons bits 4-6 choose at `0029F0`). Hooked: `SelectButtons` (a button) |
 | `002C7C` | Mode select: its controls read, each frame it is up. Hooked: `ModeSelect` (the unseen run ends) |
@@ -99,6 +141,9 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `0123C8` | Scroll 2's map palette for D1 (table `01240E`: 0 `007394` green, 3 `007354` blue; `0123BA` picks 3 unless `FF8BDB`). Hooked: `Scroll2MapPalette` |
 | `02639E` | Palettes from ROM into page 0 (A0 colours, D0 first, D1 count; brightness kept); `0263A8`, `0263B2`, `0263BC` pages 1-3. Hooked: `LoadObjectPalettes` (the title logo's 8 → Kick Stars' 4 + the rest) |
 | `025D9E` | The title's fade from white (table `0260EA`, as data), a step `025DDA` (A2 colours, A1 dest, D5 palettes, D7 white added per channel). Hooked: `FadeFromWhite` |
+| `02508C` | **The attract mode** (after the warnings): three loops alike but for their sport, then again (`0252B8`). Each: the opening (Capcom Sports Club's bubbles), the previews, the title (`025792`), a fade (`026058`), a demonstration (600 frames of a game playing itself: task 0x80 from `039116` soccer, `079426` tennis, `140432` basketball; `025872`, `0258A0`, `0258CE`), its sport's ranking (`02594A`, `025954`, `02595E`, by `032662` with FF8BF2), a fade, the winnings of all three (`025968`, sport 3), a fade (`025FFA`). Hooked (Soccer only): `DemoTennis`, `DemoBasketball`, `RankingTennis`, `RankingBasketball` (→ soccer's), `Winnings` (not shown) |
+| `025110`... | The previews, in each loop (`025110`, `0251B0`, `025250`): a sport's name in letters (`02599A`, `0259A8`, `0259B6`, sound by `0063CC`), then its logo with the characters of the sports so far (`025AFE`, `025B0C`, `025B1A`, its name by `0063E0`); the title's galaxy loaded before basketball's (`025C48`, again by the title at `0257D8`). Hooked (Soccer only): `OtherPreviews1`-`3` at `025118`, `0251B8`, `025258` (after soccer's, on to `02512C`, `0251CC`, `02526C`) |
+| `025B26` | A logo's screen (the sport in FF8BF2): frames in `FF0252` (0x58; 0x68 and the characters told so by D3 = 1, +4 of their objects, for basketball, the last), a character's object made at `025B8E` (`025C96`, handler `01DE34`), the frames counted at `025BFC`; at the end the last stays (`025C02` → an `rts`), the others wipe out (`025C0C`, `005A24`). Hooked (Soccer only): `LogoCharacters`, `LogoFrames` (soccer's ends as the last) |
 | `025E36` | Fade to black (brightness down by the table at `025EA8`); `005B..`-`005D..` a brightness fade task |
 | `0265DA` | Every colour of a page to full brightness |
 
@@ -121,13 +166,119 @@ A frame record: word piece count, word writer type, word, then (type 4) word cou
 | `1F7DC0` | Game select: tennis panel, border + picture + logo, 88 pieces (object `2F24`, index 0) |
 | `1F7D00` | Game select: soccer panel, 100 pieces (index 1) |
 | `1F7C30` | Game select: basketball panel, 92 pieces (index 2) |
-| `1F6E0C` | Game select heading "GAME SELECT" (object `354E`) |
-| `003692` | "INSERT COIN" / "JOIN IN!" (object `354E`) |
+| `1F6E0C` | The select screens' heading plate (object `354E` kind 1, palette 0x1B) |
+| `003692` | "GAME SELECT" text on the plate (object `354E`); the mode select's "MODE SELECT" is `0036A6` (tiles 20EC, 221B) |
 | `0034CC`, `003520` | Game select countdown digits (object `33DC`) |
 | `02F800`-`030100` | Debug menu text (OBJECT/SCROLL/BLOCK TEST, HIT MAKER, per sport); not the operator's test menu |
 
 Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "CLEAR!" letters `2950`-`295A` (palette
 `1A`), title logo `62BB`-`6420`, title characters `57D3`-`582A`.
+
+## The mode select
+
+- Made at `002B96`-`002C44` (slots from FFD2BE down): `36C2` kind 1 ×2 (the corner logos), `30C8` indices 0-3 (the
+  panels), `33DC` ×2 (the countdown's digits, tiles 2206+, palette 0x11, list `011CDA`), `354E` kind 0 ("MODE SELECT"),
+  kind 1 (the plate). Draw lists: `011CDA`, then `011CF4`, then `011CC0` (later on top); panels behind or in front by
+  `+28`, the corner logos last.
+- Panels (`0030C8`, init `0030EE`): the PC-relative table `003132` by (index & 2) × 4 (indices 0-1 x 0, y 0x90, `+58`
+  0xC4; 2-3 x 0x200, y 0x89, `+58` 0x13C), `+2F` from `003142` (0, 3, 7, 4), frames by `0032BC` (1F89F0 1P picture,
+  1F8A70 1P border + "1P PLAY" label 58C7, 1F8ACC 2P border + "2P VS" label 58D0, 1F8A34 2P picture). Sub-state `+A`: 0
+  slide in (±0x10 a frame), 4 (`0031B4`): `+28` to 0 when chosen (`003152`: (index & 2) == cursor), else 0xF; y = 0x90 -
+  (`+28` >> 1), x = `+58` ± a swing (`003200`, negated for index bit 1); 8 (once `-7F46` = 2) out (`003290`), freed.
+  128 pixels wide each: three fit edge to edge (x 0x88, 0x100, 0x178, overlapping by 8: the port's).
+- Palettes: `002F06` on every move (`004398` for cursor 0, `0043B8` else; entries: colours, first, count): pictures
+  bright C9D4/CA34, dim CA94/CAF4 (0-2 left, 4-6 right); borders dim CB54, the chosen one (3 or 7) flashing through
+  CB74-CBD4 every 4 frames (`002CCA`, tables `0043A8`/`0043D0`). Used on the screen: 00-07, 11, 13, 1B.
+- The cursor: `002C7C` reads the players' new presses (`002E68`, ORed over BDC): buttons choose (`002C9C`, sound E3/E4),
+  left `002CBA`, right `002CAA` (eori #2, `002F06`, sound E1/E2). Read by `0027A8` (clear), `002B84`/`002B62` (skips),
+  `002CEA`, `002F14`, `00315A`, `002D9C`. `002D96` takes non-zero as 2P VS. `028834` counts plays.
+- Fonts (object tiles, palette 0x11): small 8 px 2000 + ASCII; pink outlined 16 px 2070 + ASCII (0x20-0x5F); yellow
+  italic 16 px 0-9 2100, A-Z 210A (the port's "CPU": 210C 2119 211E); huge yellow 32×32 (w2h2) 2240+; thin A-Z 2340+.
+  Words: 20E0 "INSERT COIN PRESS START", 20EC MODE, 20EE GAME, 2210-221F WINS / FIELD SELECT / TEAM SELECT; panel labels
+  in the 58E0-5900 rows (PLAYER SELECT, COURT, TOURNAMENT, HANDICAP). Scroll 1: 0x3000 + ASCII.
+- The object pool (allocator `011D28`, run by `040E3C`): 48 slots FFBB3E-FFD2BE, its free count at FFA6C6.
+
+## Soccer match (Kick Stars)
+
+Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY), not yet used by the port.
+
+- **Mode select's choice** (`002D96`, step 0x14 sub-step 3): 2P VS (cursor `FF00BC` ≠ 0) sets `BF1`=2 (0 1P, 1 a
+  challenger, 2 2P VS; read in 59 places), `BDC`=3 (players in: bit 0 P1, bit 1 P2), `BDB`=3 (whose controls pass,
+  `039224`), `BE1`=2, `C00` = 1 or 2 at random (the player who pressed Start, `001E48`; `C00`-1 into `CAF`/`CAE`, the
+  team that kicks off, `0393AE`; `BDC` reloaded from it at `0397C0`). 1P: `BDC`=`BDB`=1, `BF1`=0, `C00`=1. (All
+  offsets from A5 = FF8000.) After 1P PLAY: team select for P1, the tournament bracket. After 2P VS: team select for
+  both, field select (lawn, beach), handicap, VS, a 3:00 match. **2P VS costs one credit** in all. In a 1P match P2's
+  coin and Start is "HERE COMES NEW CHALLENGER!" (`BF1`=1, `BDC`=`BDB`=3, `C00`=2): only as an opponent.
+- **Characters**: 10 structs of 0x100 at `FFABFE` + team × 0x500 + i × 0x100 (team 0 `FFABFE`, team 1 `FFB0FE`); index 0
+  the keeper, 1-4 field players. `+00` active, `+02` controller (0 none, 1 P1, 2 P2), `+03`/`+05` index, `+04` facing 0-7
+  (0 up, 2 right), `+0A`/`+0C`/`+0E` state, action, sub-step, `+20` x, `+24` z, `+28` y (16.16), `+34`/`+36` screen,
+  `+38`/`+40`/`+48` velocities, `+5E`/`+5F` controls now/before, `+6F` new presses, `+6B` has the ball, `+6C` kick type,
+  `+6D` team, `+89` marked as the pass target, `+8D` kick kind, `+90` animation.
+- **Human or CPU**: a character is played by a human when its team's bit (`+6D`) is in `BDC` and `+02` ≠ 0
+  (`04AD8E`-`04ADA4`); else the AI (`04ADD2`; a team with no human `04AE08`: scripts by `05019E`/`05014C`, run by
+  `0502AA`, jump table `0502CE`, chosen by tactic `+A2`, role `+05`, situation `+BB` from `05A73A`/`05B0CA`). Every
+  character not controlled is placed by `04FF94` (heading `+E2`); keepers (`+05` 0) `05062E`. Controls reach a
+  character by its `+02`: `+5E` = the word at `FF8C96` + 2 × `+02` (`04AADC`/`04AB04`; `C96` 0 nobody, `C98` P1, `C9A`
+  P2), copied each frame from `FF8B32`/`FF8B34` by `03920C`, cleared unless `BDB` has the player's bit; `+6F` `04ABD6`.
+- **Who is controlled**: the character with `+02` 1 (P1) or 2 (P2); team 0 is P1's, team 1 P2's (in 1P team 1's has 2
+  too, the "COM" marker, without controls). Team control structs `FFB70E` (team 0), `FFB71E` (team 1): `+0` the
+  controlled one (when attacking), `+2` the pass target. Switching: task `049A9A` (`FFB6FE`), each match frame from
+  `03EBC6`, one team a frame by `049B6A` → `049C96`. Attacking (`FFB669` held and `CB0` the team, `04A12E`): the ball's
+  holder (`04A16E`/`04A1AC`), so a pass caught switches. Defending or a loose ball (`049DA6`-`04A0CA`): of the field
+  players on screen, the nearest the ball (|dx|+|dy|) on each side of it; `04A924` gives `+02` and clears the team's
+  others; the old one let go (`04A980`) past 0x64/0x56 from the ball unless the stick points at it. The keeper only
+  while he holds the ball. Set up: `04A9DA` (P1), `04AA22` (P2, with `BDC` bit 1).
+- **Ball**: `FFB5FE`, each frame `06467A` (from `03EBFC`). `+20`/`+24`/`+28` x/z/y, `+38`/`+40`/`+48` velocities, `+44`
+  gravity (0x6000), `+58`-`+5C` last place, `+54` (`FFB652`) owner, `+6B` (`FFB669`) held, `+A8` (`FFB6A6`) state: 0
+  still, 1 loose, 2 held, 3 a pass in flight, 4 a shot. `CB0` the team with it; `+6D` (`FFB66B`) the last toucher's
+  team. Gained: `04BD7C`-`04BDE8` (action 0x0C, `04BD58`/`04BD64`). **A pass** (`04C3C6`): state 3, the team's target
+  (`FFB710`/`FFB720`) into the passer's and the ball's `+54`: in flight the owner is the receiver. A shot: `04DA54`,
+  state 4, owner the shooter.
+- **Controls** (table `04D902`, as data, by new buttons b1 1, b2 2, b3 4, + 16 with the ball; into `+0C`, jumps
+  `04AC64`): with the ball B1 shoot (0x48), B2 ground pass (0x10, kick type 2), B1+B2 lob pass (0x10, type 3), B3 a hop
+  keeping it (0x18); without it B1 an overhead or volley at a high ball (0x4C), B2 stands ~35 frames (0x34, a standing
+  kick?), B3 slide tackle (0x2C). The pass target: on gaining the ball the nearest teammate ahead (`04A26A`), then the
+  one in a newly pressed direction (`04A370`); kept in `FFB710`/`FFB720`, marked `+89`.
+- **Inputs**: vblank reads `804000` (`00150E`) into `FF8B32` (P1, `B33` before) and `FF8B34` (P2): directions and
+  lp/mp/hp (bits 0-6), P2 in the high byte. **A 4th button** (game.cfg's 4th `buttons` name = lk) reaches the 68000 only
+  at `804010` bit 0 (P1) / bit 4 (P2); csclub reads `804010` only at `001300` when `C0E` is set (not in play), and
+  `804000` bit 7 only in a development pause (`001382`). The game never sees it: the port reads it itself.
+- **Kickoffs**: game mode word `FF8000` (dispatch `039258`): 8 before the match, 0xC the kickoff set up (`039402`: `038A32`
+  → `038A60`, `03F28C`: `FF8DA5` = `CAF`+1 the kicking player, `DA6` 0), 0x10 the kickoff's wait or a goal (`03953C` →
+  `03ED04` by `DA6`: 0 kickoff, 4 goal), 0x14 play, 0x18 over. Field player 4 of the kicking team (`CB2`) holds the ball,
+  index 4 of each team gets `+02` (`049AB8`/`049AFA`), index 3 is the pass target; the kick is always a ground pass to 3
+  (`04E79C` → `04C3C6`, `DAD` = 1 at `04E7D6`). During the wait (`03ED20`) `C98`/`C9A` are cleared each frame and only
+  player `DA5`'s controls copied back (`03ED96`); the kicker kicks on any new button (`04E776`); after 0x78 frames
+  (`FF070C`) 0x20 is forced into `C98` + `CAF` × 2 (`03EDAC`). All characters `+0A` 4 while waiting. Who kicks off:
+  `CAF` (`C00`-1 at first, `0393B4`; a goal: the team scored on, `03B526`/`03B534`).
+- **Goals**: ball routine `065262` (x > 0x500: team 0 scores, `DA3` 2) and `06528C` (x < 0x100: team 1, `DA3` 1), with
+  0x122 ≤ y ≤ 0x1BE, z < 0x34, mode 0x14. Scores: words `FF8CB4` (team 0), `FF8CBA` (team 1). `03F29E` starts the goal's
+  sequence. The 1P ladder: `FF8C9C` counts wins (`0396C8`); above 3 `039940` (the ending?); the field alternates with it.
+- **Catching** (collision pass `03E23A`, each frame from `03E1D8`; the ball's box type 8: `03E3FA`): none while a keeper
+  holds or the character's z ≠ 0; states 0/1: anyone; 2/4: none; 3 (a pass): any of the passer's teammates (`+6D` the
+  ball's `+6D`, `+05` ≠ the ball's `+05`), timers `D9A`/`D9E`/`D9C`/`FF0704` zero; accepted at `03E456` (`+8A` 1, then the
+  gain action `04BD58`). Refused by `03E1EC` (an rts). Opponents never catch a pass: they deflect (box 0x14, `03E604`:
+  loose), grab (0x18, `03E680`), steal (0x1C, `03E828`) or slide into it (0x10, `03E4C2`).
+- **Passes in flight**: kicked by `064D92`-`064DD0` (`+C0` flight frames, `+C4` aims, `+C6`/`+C8` 2); each kind's flight
+  (`0648F8`-`0649B6`) aims it at the owner `+54` every `+C8` frames, `+C4` times (`064DFA`: snaps, by the table at
+  `065884`); at `+C0` 0 a ground pass lands loose (`064970` → `0654E6`: state 1, gravity 0x6000); a bounce (`064FC8`,
+  friction `06502E`) makes it loose too (`065000`-`06501C`) unless a shot. Changing `+54` in flight retargets it.
+- **Loose**: state 1 and `FFB669` 0 (`+54`, `CB0`, `+6D` kept). Deflected: `03E658`-`03E67E`. Tackled: `03E5D2`-`03E5E8`
+  (the victim's `+6B` 0, `D9C` 0x1E).
+- **Tackled**: `+0A` 0x0C (`03E5EE`; handler `04C7C0`; `+0E` 0 hit, 4 in the air ~31 frames, 8 landing, 0xC lying), back
+  to 0 ~100 frames later; `+1A` bit 4 that frame. Lost the ball to a steal: `+0A` 0x10 (~75 frames).
+- **Start and coin**: `804020` inverted (`0014A0`) into `FF8B2C` (bit 0 Start P1, bit 1 Start P2; `B2D` before) and
+  `FF8B2E` (coins). Joining during a game: `001E96` (P1) / `001EA2` (P2, a0 `AEA`) through `001EDC`: a credit, the bit
+  into `BDB`/`BDC`/`AF0`, `BE1`++, `BF1` 1 when `BE1` ≥ 2. Skipped: on at `001EAE`.
+- **Markers**: drawn by `03C928` before each object on the lists (`03C18A`), for characters with `+02` ≠ 0, from the
+  budget (`C70` - 3). Tiles by `03CE22` (data): team 0 player "1P" 4080…, team 0 CPU 4083…, team 1 player "2P" 4086…,
+  team 1 CPU "COM" 4089… (by team and BDC, not `+02`), 4 frames by `FF06FA`; a 3×1 piece, attributes 0x208 (palette 8:
+  1-6 a blue ramp, 9-13 red/pink, 15 0x930), at `+34`-0x18, 0x100-`+36`-0x44. The pass target (`+89`) only on the
+  debug radar (`03CCFE`, `B37` bit 4).
+- **Keeper with the ball** (1P): `+02` moves to him ~3 frames after he catches, back to the receiver ~5 frames into his
+  pass.
+- **Free object palettes** over team select and a whole match: 5, 7, 10, 22, 23 (the port's yellow marker: 23).
+- Not established: B2 without the ball; `BE1`; past a ladder win.
 
 ## Sounds seen
 
