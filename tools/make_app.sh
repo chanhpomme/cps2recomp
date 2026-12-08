@@ -15,7 +15,8 @@ if [ "$1" = "--collection" ]; then
     NAME="CPS-2 Recomp"
     APP_ID=io.github.tmcleroy.cps2recomp
     LAUNCHER=cps2recomp-launcher
-    PROGRAMS=$(cd "$B" && for cfg in ../../games/*/game.cfg; do g=$(basename "$(dirname "$cfg")"); [ -f "$g" ] && echo "$g"; done)
+    # (`|| true`: the last game not built must not end the loop's status in a failure, which set -e would stop on)
+    PROGRAMS=$(cd "$B" && for cfg in ../../games/*/game.cfg; do g=$(basename "$(dirname "$cfg")"); [ -f "$g" ] && echo "$g" || true; done)
 else
     GAME=$1
     B=${B:-build/$GAME}
