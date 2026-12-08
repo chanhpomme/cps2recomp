@@ -91,6 +91,11 @@ void CheatsState(Archive &ar);
 
 // giants.cpp: Big heads and Giant ball (cheats), their big pictures made as the graphics load, drawn in front of the
 // characters' and the ball's own (after them in the object list: GiantsObject at 03C59A, the pieces written)
+// golden.cpp: the Golden goal cheat (injury time on while the scores are level, "GOLDEN GOAL": the next goal wins)
+void RegisterGolden();
+void MakeGoldenGoal(uint8_t *graphics, size_t size);
+Drawn GoldenObject(M68K &c, uint32_t obj);
+void GoldenBeforeFrame();
 void RegisterGiants();
 void MakeGiants(uint8_t *graphics, size_t size);
 void GiantsObject(M68K &c, uint32_t obj);
@@ -103,11 +108,18 @@ void CoopFrame();
 void CoopState(Archive &ar);
 // The mode select's third entry was chosen: the next games are 2P VS CPU
 void CoopChosen(bool on);
+// The game select set up: a new game (2P VS CPU no more till chosen again), or EXTEND PLAY's CONTINUE after the
+// tournament won (2P VS CPU again, if it was)
+void CoopGameBegins();
 // 2P VS CPU being played (a match of it on)
 bool CoopActive();
 
 // markers.cpp
 void RegisterMarkers();
+// A player's marker kept below the score's line, drawn after his character (at 03C59A, its pieces written); none
+// left from the frame before
+void MarkersObject(M68K &c, uint32_t obj);
+void MarkersBeforeFrame();
 
 // flags.cpp
 void RegisterFlags();

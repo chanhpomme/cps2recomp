@@ -8,6 +8,8 @@
 // - A player's arrow points the way his team scores (team 0 to the right, team 1 to the left): co-op's player 2 "2P>".
 // - A player's character off the screen (the pitch is wider and taller than it): his marker at the screen's edge
 //   nearest him, its arrow on that side (pointing at him past the edge; above or below only, the way he scores).
+// - A player's character near the top of the screen: his marker kept below the score's line (not over the clock),
+//   drawn after his character (in front of his head).
 // "1P" has its arrow on the right ("1P>"), "2P" on the left ("<2P"); the other way, the arrow's tile is drawn mirrored
 // on the other side ("<1P", "2P>"). Only a player's: the CPU's "COM" stays the game's.
 #include "parts.h"
@@ -29,6 +31,21 @@ namespace {
     constexpr uint16_t kMirrored = 0x20, kThreeAcross = 0x200;
     // (Big heads, giants.cpp: the marker raised over the big head)
     constexpr int kBigHeadsLift = 20;
+
+    // A marker's pieces, and the ones to be drawn after their character (who: his slot, 0 none), this frame
+    struct Pieces {
+        uint32_t who = 0;
+        int count = 0;
+        int x[3] = {}, y[3] = {};
+        uint16_t tile[3] = {}, attributes[3] = {};
+    };
+    Pieces g_later[4];
+
+    void Put(M68K &c, const Pieces &m) {
+        for (int n = 0; n < m.count; n++) {
+            PutPiece(c, m.x[n], m.y[n], m.tile[n], m.attributes[n], false);
+        }
+    }
 
     // The game's own marker (03C952-03C9B0), raised: team 0's "1P" or "COM", team 1's "2P" or "COM", by whether a
     // player plays the team
@@ -69,37 +86,71 @@ namespace {
         // The arrow: on the screen, the way the player's team scores (team 0 to the right, past x 0x500: 065262; team 1
         // to the left); off it, towards him past the edge (above or below only, the way his team scores)
         const bool arrowLeft = offLeft || (!offRight && team == 1);
-        if (!player || (!off && arrowLeft == two && !coopTwo)) {
+        // (on the screen, a player's marker that would go into the score's line is kept below it, drawn after his
+        // character, in front of his head: a character near the top had it over the clock, co-op's player 2 at every
+        // kickoff; under his feet, it went behind the kicker in front of him)
+        const bool underScore = player && !off && y - kScreenTop < kTopGap;
+        if (!player || (!off && arrowLeft == two && !coopTwo && !underScore)) {
             return game(x, y); // (the game's: the CPU's "COM", or a player's as it is)
         }
         const uint16_t tile = ProgramWord((two ? kMarkerTwo : kMarkerOne) + Ram16(kMarkerFrame));
         const uint16_t palette = coopTwo ? kMarkerTwoPalette : kMarkerPalette;
+        Pieces m;
         if (!off && arrowLeft == two) {
-            PutPiece(c, x, y, tile, static_cast<uint16_t>(kThreeAcross | palette), false);
-            Return(c);
-            return true;
-        }
-        const int left = off ? std::clamp(x - kScreenLeft, kEdgeGap, kScreenWidth - kMarkerWidth - kEdgeGap) + kScreenLeft : x;
-        const int top = off ? std::clamp(y - kScreenTop, kTopGap, kScreenHeight - kMarkerHeight - kEdgeGap) + kScreenTop : y;
-        uint16_t tiles[3], attributes[3] = {palette, palette, palette};
-        if (two == arrowLeft) {
-            tiles[0] = tile, tiles[1] = static_cast<uint16_t>(tile + 1), tiles[2] = static_cast<uint16_t>(tile + 2);
-        } else if (two) {
-            // ("2P>": its text, then its arrow mirrored)
-            tiles[0] = static_cast<uint16_t>(tile + 1), tiles[1] = static_cast<uint16_t>(tile + 2), tiles[2] = tile;
-            attributes[2] |= kMirrored;
+            m.count = 1;
+            m.x[0] = x, m.y[0] = underScore ? kScreenTop + kTopGap : y;
+            m.tile[0] = tile, m.attributes[0] = static_cast<uint16_t>(kThreeAcross | palette);
         } else {
-            // ("<1P": its arrow mirrored, then its text)
-            tiles[0] = static_cast<uint16_t>(tile + 2), tiles[1] = tile, tiles[2] = static_cast<uint16_t>(tile + 1);
-            attributes[0] |= kMirrored;
+            const int left = off ? std::clamp(x - kScreenLeft, kEdgeGap, kScreenWidth - kMarkerWidth - kEdgeGap) + kScreenLeft : x;
+            const int top = std::clamp(y - kScreenTop, kTopGap, kScreenHeight - kMarkerHeight - kEdgeGap) + kScreenTop;
+            uint16_t tiles[3], attributes[3] = {palette, palette, palette};
+            if (two == arrowLeft) {
+                tiles[0] = tile, tiles[1] = static_cast<uint16_t>(tile + 1), tiles[2] = static_cast<uint16_t>(tile + 2);
+            } else if (two) {
+                // ("2P>": its text, then its arrow mirrored)
+                tiles[0] = static_cast<uint16_t>(tile + 1), tiles[1] = static_cast<uint16_t>(tile + 2), tiles[2] = tile;
+                attributes[2] |= kMirrored;
+            } else {
+                // ("<1P": its arrow mirrored, then its text)
+                tiles[0] = static_cast<uint16_t>(tile + 2), tiles[1] = tile, tiles[2] = static_cast<uint16_t>(tile + 1);
+                attributes[0] |= kMirrored;
+            }
+            m.count = 3;
+            for (int n = 0; n < 3; n++) {
+                m.x[n] = left + n * 16, m.y[n] = top, m.tile[n] = tiles[n], m.attributes[n] = attributes[n];
+            }
         }
-        for (int n = 0; n < 3; n++) {
-            PutPiece(c, left + n * 16, top, tiles[n], attributes[n], false);
+        if (underScore) {
+            // (after the character: MarkersObject)
+            for (Pieces &later : g_later) {
+                if (later.who == 0) {
+                    later = m;
+                    later.who = who;
+                    break;
+                }
+            }
+        } else {
+            Put(c, m);
         }
         Return(c);
         return true;
     }
 } // namespace
+
+void MarkersBeforeFrame() {
+    for (Pieces &later : g_later) {
+        later = Pieces();
+    }
+}
+
+void MarkersObject(M68K &c, uint32_t obj) {
+    for (Pieces &later : g_later) {
+        if (later.who != 0 && later.who == obj) {
+            Put(c, later);
+            later = Pieces();
+        }
+    }
+}
 
 void RegisterMarkers() {
     AddHook(HookAt(kMarker), "Marker", Marker);

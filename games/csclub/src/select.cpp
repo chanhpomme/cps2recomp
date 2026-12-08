@@ -68,12 +68,13 @@ namespace {
         return false;
     }
 
-    // 002700, the game select being set up (Start pressed on the title): a new game, unseen from here to the mode select
+    // 002700, the game select being set up (Start pressed on the title, or EXTEND PLAY's CONTINUE): a new game, unseen
+    // from here to the mode select (or the team select, after EXTEND PLAY)
     bool SelectSetUp(M68K &) {
         if (SoccerOnly() && !g_mem.skipping) {
             g_mem.skipping = true;
             g_mem.skipped = 0;
-            CoopChosen(false);
+            CoopGameBegins();
         }
         return false;
     }

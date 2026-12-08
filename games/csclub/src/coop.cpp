@@ -22,6 +22,9 @@
 //   ball. Should the receiver switch away, the passer takes the one it goes to.
 // - Lost (TRY AGAIN, player 1's countdown): either player's Start continues, co-op again (player 2's taken as player
 //   1's; his own "press start" not a game of his own then).
+// - The tournament won (EXTEND PLAY): CONTINUE plays it again, co-op. Player 2's controls pass in a match only (FF8BDB
+//   bit 1): CONTINUE takes the players in from them (00510A), which made it a 2P VS team select.
+// - Over (no TRY AGAIN): nothing more of co-op, whatever is played next (the attract mode's demonstrations).
 // - The markers: player 1's "1P" (red), player 2's "2P" (yellow, palette 0x17: markers.cpp), the CPU's "COM" (blue).
 //
 // Angles are worked out with integers only (online, the two machines must come out alike).
@@ -109,8 +112,10 @@ namespace {
         return r;
     }
 
+    // A match of 2P VS CPU on. (Player 1 in it, BDC: once the game is over, chosen till the next, the attract mode's
+    // demonstrations were played as co-op, two "COM" markers on team 0)
     bool Active() {
-        if (!g_mem.chosen || !SoccerOnly() || Ram8(kTwoPlayers) != 0) {
+        if (!g_mem.chosen || !SoccerOnly() || (Ram8(kPlayersIn) & 1) == 0 || Ram8(kTwoPlayers) != 0) {
             return false;
         }
         const uint16_t mode = Ram16(kMatchMode);
@@ -609,6 +614,11 @@ bool CoopActive() {
     return Active();
 }
 
+void CoopGameBegins() {
+    // (a new game clears the sports cleared, 001E12; EXTEND PLAY's CONTINUE after the tournament won keeps them)
+    CoopChosen(g_mem.chosen && (Ram8(kCleared) & kClearedSoccer) != 0);
+}
+
 void CoopChosen(bool on) {
     g_mem.chosen = on;
     g_mem.human[0] = kKicker;
@@ -638,6 +648,11 @@ void CoopFrame() {
         g_mem.newMatch = true;
     }
     if (!Active()) {
+        // (player 2's controls pass in a match only: EXTEND PLAY's CONTINUE takes the players in from them, 00510A,
+        // and other screens take whose controls they read from them, 034262. Not while player 2 has a game of his own)
+        if (g_mem.chosen && SoccerOnly() && (Ram8(kPlayersIn) & 2) == 0 && (Ram8(kControlsIn) & 2) != 0) {
+            SetRam8(kControlsIn, static_cast<uint8_t>(Ram8(kControlsIn) & ~2));
+        }
         return;
     }
     Kickoff();

@@ -76,15 +76,21 @@ namespace {
         MakePlateTiles(graphics, size);
         MakeGiants(graphics, size);
         MakeLetterTiles(graphics, size);
+        MakeGoldenGoal(graphics, size);
     }
 
     // 03C552, an object about to be drawn: each part says what it makes of it. One not drawn leaves by the routine's
     // own way out for an object not shown (03C5A2, an rts).
     bool DrawObject(M68K &c) {
+        const uint32_t obj = c.a[6] & 0xFFFFFF;
+        // (the Golden goal cheat's, Soccer only or not)
+        if (GoldenObject(c, obj) == Drawn::Hidden) {
+            Return(c);
+            return true;
+        }
         if (!SoccerOnly()) {
             return false;
         }
-        const uint32_t obj = c.a[6] & 0xFFFFFF;
         for (Drawn (*part)(M68K &, uint32_t) : {TitleObject, SelectObject, CoopObject, TeamsObject, FlagsObject}) {
             if (part(c, obj) == Drawn::Hidden) {
                 Return(c);
@@ -94,9 +100,11 @@ namespace {
         return false;
     }
 
-    // 03C59A, an object's pieces written: the cheats' big pictures after them (in front: the list's later entries are)
+    // 03C59A, an object's pieces written: the cheats' big pictures and a marker kept below the score's line after them
+    // (in front: the list's later entries are)
     bool ObjectDrawn(M68K &c) {
         GiantsObject(c, c.a[6] & 0xFFFFFF);
+        MarkersObject(c, c.a[6] & 0xFFFFFF);
         return false;
     }
 
@@ -106,6 +114,8 @@ namespace {
     }
 
     void BeforeFrame(Machine &machine) {
+        MarkersBeforeFrame();
+        GoldenBeforeFrame();
         CoopBeforeFrame(machine.players);
         CheatsBeforeFrame(machine);
         TitleBeforeFrame();
@@ -149,6 +159,7 @@ void RegisterGame() {
     RegisterCoop();
     RegisterCheats();
     RegisterGiants();
+    RegisterGolden();
     RegisterMarkers();
     RegisterTeams();
     RegisterCountries();

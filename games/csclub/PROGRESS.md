@@ -42,6 +42,13 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   Over the six co-op movies (made-up play, the receiver's run changing often): 81 passes, 80 reaching the receiver
   (caught, trapped or volleyed), 1 intercepted. Markers: "1P" red, "2P" yellow (palette 0x17, palette
   8's blue ramp turned yellow on a gold box), "COM" blue. Player 2's Start during it is not a challenger. All in integers (online).
+  The tournament won, EXTEND PLAY's CONTINUE plays it again in co-op (its game select, `002700`, keeps co-op when the
+  sports cleared, `FF8BA0`, still have soccer: a new game clears them, `001E12`). Player 2's controls pass (`FF8BDB`
+  bit 1) in a match only: CONTINUE takes the players in from them (`00510A`: `move.b BDB,BDC`), and with them on it was
+  a team select of player 1 against player 2 (then a match of the two, co-op off); `034262` takes whose controls a
+  screen reads from them too (`BDB` - 1: 3 read `FF8B36`). Co-op's matches need player 1 in (`BDC` bit 0): after a game
+  over co-op stays chosen till the next game, and the attract mode's demonstrations were played as co-op (team 0 with
+  two "COM" markers, its characters switched by the port).
 - **18 teams** (Soccer only; [src/teams.cpp](src/teams.cpp), [src/countries.cpp](src/countries.cpp),
   [src/flags.cpp](src/flags.cpp)): the team select's bottom row the game's eight and STAR (always there: the nine-flag
   layout the game has once STAR is unlocked), a row above of nine more, placed as the bottom's: Portugal, the Netherlands, the UK, the USA, China, Korea,
@@ -71,6 +78,22 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - **Infinite time** (`infinite_time`, Cheats; [src/cheats.cpp](src/cheats.cpp)): the match clock (`FF8C92`-`FF8C95`:
   minutes, tens, units, the second's frames) never ticks: its tick (`078230`; another sport's `1E1EDE`) goes straight
   to its drawing (`07828A`; `1E1FA6`). The match goes on till the player leaves it.
+- **Golden goal** (`golden_goal`, Cheats; [src/golden.cpp](src/golden.cpp)): level at the end of the time, injury time
+  never runs out (its step, `07830A`, goes on at `0783B8` counting nothing) and is called GOLDEN GOAL: the next goal
+  wins. Level at 0'00", always (even without stoppages); level only after a goal in the game's own injury time, from
+  there; not level, injury time is the game's. While it goes on, injury time's frames (`FF0AF0`) are kept at 0x7FFF;
+  the scores no longer level, that says the goal was golden, 0x7FFE that its kickoff is set up: its waits (`FF070C`)
+  cut to their last frame, the kick forced (`03EDAC`), and the match ends as play starts, the game's own way
+  (`078318`). (The clock's task waits outside play, so the match can't end in the goal's celebration or the kickoff's
+  set up; and the celebration is mode 0x10 running the kickoff's wait too, `03ED20`: the set up, 0xC, tells the
+  kickoff's apart.) The announcement across the screen (0'01", `0497C2`/`0497AA`) and the label in the clock's place
+  read GOLDEN GOAL: the announcement's font has O, L, E, N (G, D, A drawn by the port as its letters are drawn: 5-pixel
+  strokes, a 2-pixel outline, the L's colours by the row), the label's drawn whole at 7 pixels a letter (74 pixels: the
+  game's 8 would make 83, more than the 80 between the scores), tiles `FF00`-`FF24`. Checked by a test bot: golden
+  goals by either team (the match over about 270 frames after, a win on to the next match, a loss to TRY AGAIN), one
+  37 seconds long (past the game's 20), an equaliser in the game's injury time going on to golden goal, a lead at
+  0'00" (the game's injury time, as without it), the cheat off (a draw lost, as the game); three movies rolled back
+  (identical).
 - **Big heads** and **Giant ball** (`big_heads`, `giant_ball`, Cheats; [src/giants.cpp](src/giants.cpp)): only drawn
   (the game plays as it does). As the graphics load, every soccer character's frame (type 4, `21E000`-`22A000`: 1,627
   records, 1,497 with a head) is drawn whole, its head found (hair colours 13-14, the skin 9-12 joined to it within a
@@ -84,7 +107,10 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - **Markers' arrows** (Soccer only, every mode; [src/markers.cpp](src/markers.cpp)): a player's arrow points the way
   his team scores (team 0 to the right, past x 0x500; team 1 to the left): co-op's player 2 "2P>". A player's character
   off the screen (the pitch is wider and taller) has his marker kept at the screen's edge nearest him, its arrow
-  pointing his way (above or below only: the way he scores).
+  pointing his way (above or below only: the way he scores). On the screen, a player's marker that would go into the
+  score's line (a character near the top: co-op's player 2 at every kickoff, his "2P" over the clock) is kept below it
+  and drawn after his character (`03C59A`, in front of his head: before it, as the game draws markers, the head
+  covered it; under his feet, the kicker in front of him did).
   The game calls `03C952` for every controlled character, on the screen or not (screen x from `+34` - 0x40, the list's
   y less 16 the screen's).
 - The buttons: Shoot | Pass | Tackle | Switch (game.cfg); the fourth is the port's (the game never reads it).
@@ -99,7 +125,14 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   (identical). The idle CPU team over the six movies: the CPU's field players still all through play (positions
   unchanged over 2,000 frames), a player put next to the CPU's holder takes the ball with a slide tackle, the CPU's
   only passes its keeper's, a goal (put in by a test hook) followed by the CPU's kickoff (forced after its wait, to its
-  player 3, who then stands); rolled back over 9,000 frames of two movies, with and without it (identical). Not done: cheats, board options, other modes,
+  player 3, who then stands); rolled back over 9,000 frames of two movies, with and without it (identical). Co-op played
+  through by a test bot (both players: dribbling past defenders, shooting, passing, tackling; won 6-2, 4-0, 5-1 against
+  the CPU): the whole tournament and STAR's bonus match (its last score put in by a test hook), the ending, EXTEND PLAY
+  and a second co-op tournament; lost, TRY AGAIN by player 1 and by player 2 (co-op again each time); a game over (one
+  credit) and the attract mode's demonstrations after it; player 2's own game after a co-op game over. Their movies
+  rolled back (40,000, 13,000, 17,000 frames: identical). 73 aimed passes over six seeded matches: 60 caught by their
+  receiver, 2 volleyed, 3 intercepted, 8 missed (the receiver turned back as it was kicked: the aim follows his run of
+  the last frame, the turn at most 15 degrees). Not done: cheats, board options, other modes,
   README; `check-online` not run.
 
 ## The sources
@@ -111,9 +144,10 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the boot screen's line and the title as Kick Stars'. `select.cpp`: the game
   select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
   CPU. `cheats.cpp`: the idle CPU team, the clock stopped, the debug radar and menu. `giants.cpp`: big heads and a giant
-  ball (cheats drawn).
-- Not verified: what the select does once soccer is cleared (the cursor is kept on soccer: the board would move it
-  to a sport left); the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
+  ball (cheats drawn). `golden.cpp`: the Golden goal cheat.
+- After the tournament won (EXTEND PLAY, CONTINUE): the game select shows a moment (soccer chosen, the cursor kept on
+  it: the board would move it to a sport left), then the team select (no mode select).
+- Not verified: the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
   frames do not reach Start.
 
 ## The ROM set
@@ -169,7 +203,7 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `011BBC` | Animation stepper: the next script step's frame into `+12`, the script on into `+16` |
 | `011CA0`-`011D26` | Put A6 on one of the draw lists if in use and shown |
 | `011D28` | Take a free object slot (A0; Z set when none) |
-| `03C552` | **Draw one object** from its frame record: count from the frame's object budget (`0xC70(a5)`), then the writer chosen by the record's second word (jump at `03C5A4`: 0 → `03C612`, 4 → `03C6DE`, 8 → `03C67A`), which writes the pieces to the object list (A4). Its `rts` at `03C5A2` is how an object is skipped. Hooked: `DrawObject` |
+| `03C552` | **Draw one object** from its frame record: count from the frame's object budget (`0xC70(a5)`), then the writer chosen by the record's second word (jump at `03C5A4`: 0 → `03C612`, 4 → `03C6DE`, 8 → `03C67A`), which writes the pieces to the object list (A4). Its `rts` at `03C5A2` is how an object is skipped. Hooked: `DrawObject` (the Golden goal cheat's announcement first, Soccer only or not) |
 | `03C6DE` | Frame writer type 4: block objects, positions from the long after the count |
 | `0029A2` | Game select, each frame: input (`002E68`), then left/right by the jump table at `0029BE` (indexed by `FF8BA0`: one sport left → no movement) |
 | `0029DE` | Game select left/right: right `002A3A`, left `002A64`, both past cleared sports. Hooked: `SelectMove` |
@@ -193,15 +227,17 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `078022` | The results' small flag. Hooked (flags.cpp): Portugal's and the Netherlands' |
 | `028D66` | Test mode's task waking. Hooked (the Debug menu command): the developers' test menu (`02ADC2`) |
 | `078230`, `1E1EDE` | The match clock's tick, each frame (`FF8C95` from `FF0AF2` each second, the digits borrowed; 0'00" time up; `FF0AF4` counts the seconds for the crowd's cheers), then drawn at `07828A`, `1E1FA6` (`07829C` a sound at 1'05"). 2'00" set at `0780E4` (3'00" when `FF8BF1`). Hooked (`infinite_time`): straight to its drawing |
-| `03C59A` | An object's pieces written (A4 past them; on to `03C36A`). Hooked (`ObjectDrawn`, giants.cpp): the big heads and the giant ball after them, in front (a CPS2's later list entries are in front) |
+| `07830A`, `0783B8` | Injury time's step (the clock's task, in play only) and its going on (the label "INJURY TIME" in the clock's place, then `rts`). Hooked (`golden_goal`): `InjuryTime`, `InjuryLabel` |
+| `049498`, `0495BE` | The time's announcements made (2'30" ... 0'01"); 0'01" "INJURY TIME" (`0497C2`, "LOSS TIME" `0497AA` with `FF8C0B` 0). Drawn as GOLDEN GOAL by `golden_goal` (golden.cpp, from `DrawObject`) |
+| `03C59A` | An object's pieces written (A4 past them; on to `03C36A`). Hooked (`ObjectDrawn`, giants.cpp, markers.cpp): the big heads and the giant ball after them, in front (a CPS2's later list entries are in front), then a player's marker kept below the score's line |
 | `022E4C`, `022E04`, `022EC2` | Scroll 1's texts: text D1 from the table `023674` (word offsets; each line x, y, colour, the letters, FE the next, FF the end; D1 negative clears), letters `3300` + the character (`3000` + by `022E04`), at `906408` + x × 128 + y × 4. "PRESS 1P OR 2P START" is text 0x17 (by `00593E`, with the credits) |
 | `03C0FA`, `03C130` | The objects' list begun each frame: its budget 0x341, A4 at `708010` from `03C130`. Hooked (`ObjectListBegins`, Soccer only): the title's PRESS START letters first in it |
 | `03C814` | A character's pieces (type 4 with A6 below the ball, `FFB5FE`; from `03C6DE`): a piece's palette not 4, 5 or E has the team's two added (`+6D` × 2), `+6` negative its own; mirrored (`+7`) x = `+34` - place - width, flipped. The giants' big heads are placed by it (giants.cpp) |
 | `03C14A` | The match's objects about to be drawn. Hooked (`debug_radar`): the debug switches' radar bit set |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |
 | `001EA2` | Player 2 joining. Hooked (co-op): not |
-| `03C952` | A marker. Hooked (`Marker`, markers.cpp): co-op's player 2 on team 0 "2P" in palette 0x17; a player's arrow the way his team scores; a player's character off the screen, his marker at its edge (below the score's line at the top), the arrow on his side (its tile mirrored to the other side: "<1P", "2P>") |
-| `0026E4` | The select task's step (`+0x10`): 0 `002700` game select set up (hooked: `SelectSetUp`, the unseen run begins), 4 `00295A` game select, 8 `002B12` a sport chosen, 0xC `002B96` mode select set up, 0x10 `002C60` mode select, 0x14 `002D22` |
+| `03C952` | A marker. Hooked (`Marker`, markers.cpp): co-op's player 2 on team 0 "2P" in palette 0x17; a player's arrow the way his team scores; a player's character off the screen, his marker at its edge (below the score's line at the top), the arrow on his side (its tile mirrored to the other side: "<1P", "2P>"); on the screen, one that would go into the score's line kept below it, after his character (`03C59A`) |
+| `0026E4` | The select task's step (`+0x10`): 0 `002700` game select set up (hooked: `SelectSetUp`, the unseen run begins; co-op off but after EXTEND PLAY), 4 `00295A` game select, 8 `002B12` a sport chosen, 0xC `002B96` mode select set up, 0x10 `002C60` mode select, 0x14 `002D22` |
 | `0029A6` | Game select: the controls just read into D7 (buttons bits 4-6 choose at `0029F0`). Hooked: `SelectButtons` (a button) |
 | `002C7C` | Mode select: its controls read, each frame it is up. Hooked: `ModeSelect` (the unseen run ends) |
 | `002B96` | Mode select's objects: routines `36C2` (Kick Stars' logo screen), `30C8`, `33DC`, `354E` |
@@ -432,6 +468,19 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   (his team select) while player 1's TRY AGAIN ran out. Hooked (`TryAgainOne`/`TryAgainTwo`, `OwnStart`): in co-op
   player 2's Start is taken as player 1's on his TRY AGAIN (both go on, co-op again), and not as a game of player 2's
   own while that TRY AGAIN is up (seen this frame or the last).
+- **EXTEND PLAY** (the tournament won, after the ending): player 1's prompt object, step 0x24 (`004F82`; its jump
+  table `00468C` has 11 steps, the listing shows 7): the sport marked cleared (`004FA4`, `FF8BA0`; all three: `00512E`),
+  CONTINUE / END read from player 1's controls when `FF8BDB` has his bit (`00509E`), else player 2's; CONTINUE
+  (`FF00C6` 0) takes the players in from whose controls pass (`00510A`: `FF8BDB` into `FF8BDC`), then the game select
+  (`002700`) and the team select, no mode select. `004F82`-`0052FF` is not in the listing (run by the interpreter):
+  disassembled with `tools/m68k.py` (`decode(mem, addr)`, an instruction's `text` and `length`).
+- **The match's end**: at 0'00" (`078268`: sounds `C3`/`C4`, `110`) injury time, its step (`07830A`): its frames
+  (`FF0AF0`, 0x4B0) and the stoppages' (`FF8CD4`) counted down each frame of play, the match on while neither has run
+  out (`0783B8`: its label in the clock's place), then over (`078318`: in play only, its steps `FF8002`/`FF8004` 0, not
+  with a shot in the air; the results' tallies, the mode to 0x18 at `078390`). Without stoppages it ends at once. The
+  announcement "INJURY TIME" shows at 0'01" in every match (`049498`, the time's announcements' object, routine
+  `04952C`). Then RESULT: WIN, LOSE or DRAW.
+  In the 1P tournament a draw is lost (TRY AGAIN).
 - **Players' prompts** ("INSERT COIN", "PRESS START", "JOIN IN!"; records from `024C80`, player 1's at x 0x46, player
   2's at 0x166, y 0xF0): 8 entries kept at `FF9E74` as the object list has them, copied into it each frame at
   `03C45E`. Hooked (`PromptsCopied`, co-op from its team select on: player 2's left out).
@@ -439,7 +488,8 @@ Found with `--ram-log` per frame, the listing and movies (2P VS against 1P PLAY)
   row stone then a border (its stone the top's, mirrored). The 1-tile pieces' rows are 16 apart.
 - Free: program ROM `26EB7A`-`27FFFF` (FF), the port's tables from `26F000`; graphics bank 0 (tiles 0000-FFFF: the
   set's start at @800000), the port's tiles 0100-F9FF (giants.cpp's big pictures), FA00-FA3F (scroll 1's letters, title.cpp), FB68-FB8C (the
-  plate's stone), FC00-FC36 (flags.cpp's flags and names), FD00-FDFF (Portugal's big flags' emblem), FE00-FE15.
+  plate's stone), FC00-FC36 (flags.cpp's flags and names), FD00-FDFF (Portugal's big flags' emblem), FE00-FE15 (CO-OP),
+  FF00-FF19 and FF20-FF24 (golden.cpp's GOLDEN GOAL: the announcement's, the label's).
 
 ## Sounds seen## Sounds seen
 

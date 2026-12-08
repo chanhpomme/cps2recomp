@@ -275,6 +275,25 @@ constexpr uint8_t kDebugRadar = 0x10;
 constexpr uint32_t kMatchClock = 0xFF8C92, kClockTicks = 0x078230, kClockDrawn = 0x07828A, kClockTicksOther = 0x1E1EDE,
                    kClockDrawnOther = 0x1E1FA6;
 constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
+// The scores (words): team 0's, team 1's
+constexpr uint32_t kScoreZero = 0xFF8CB4, kScoreOne = 0xFF8CBA;
+// Injury time: at 0'00" the clock's task (078230) sets its frames (FF0AF0: 0x4B0, 20 seconds at most) and goes on to its
+// step 4 (07830A), each frame: both its frames and the stoppages' (FF8CD4) counted down, on (0783B8) while neither has
+// run out; then the match ends (078318), but only in play (mode 0x14, its steps FF8002 and FF8004 0) and not with a shot
+// in the air: the results' tallies, then the mode to 0x18 (078390). 0783B8 draws its label (tile 2764 "INJURY TIME",
+// 2760 "LOSS TIME" with FF8C0B 0: four across, palette 0x11) in the clock's place, x 0xE0E0 y 0x2018, then returns
+constexpr uint32_t kInjuryTime = 0x07830A, kInjuryGoesOn = 0x0783B8, kMatchEnds = 0x078318;
+constexpr uint32_t kInjuryFrames = 0xFF0AF0, kInjuryStoppages = 0xFF8CD4, kMatchStep = 0xFF8002, kMatchSubStep = 0xFF8004;
+constexpr uint16_t kInjuryMost = 0x4B0;
+constexpr uint16_t kInjuryLabelX = 0xE0E0, kInjuryLabelY = 0x0018;
+// The time's announcements (an object, routine 04952C, made at 049498 as the clock reaches 2'30", 2'00" ... 0'01"): at
+// 0'01" (its +50 0x100) "INJURY TIME" across the screen, frame 0497C2 (type 4: 1 x 2 "I", 5 x 2 "NJURY", 4 x 2 "TIME",
+// palette 0x11), 0497AA "LOSS TIME" with FF8C0B 0: whether there will be injury time or not
+constexpr uint32_t kInjuryTimeFrame = 0x0497C2, kLossTimeFrame = 0x0497AA;
+// Their fonts: the announcements' (16 x 32: a letter's top tile and the one under it, +0x10), L O S T I M E N J U R Y
+// from 2844; the label's (8 x 16, 2-pixel strokes), its L the first of "LOSS TIME" (2760)
+constexpr uint16_t kBigFontL = 0x2844, kBigFontO = 0x2845, kBigFontE = 0x284A, kBigFontN = 0x284B;
+constexpr uint16_t kLabelFontL = 0x2760;
 // The boot screen (after the memory test): each region's three lines (from 0236E6; each a word, its row, its colour, the
 // text, FE the next line, FF the end), the first "      C A P C O M   S P O R T S   C L U B" (41 characters; the
 // version "9 7 1 0 1 7" under it, centred on the same column), in eight copies
@@ -406,6 +425,12 @@ constexpr uint16_t kPromptRight = 0x100, kPromptTop = 0x30;
 constexpr uint32_t kTryAgainOne = 0x0049CE, kTryAgainOneThen = 0x0049D4, kTryAgainTwo = 0x00482E,
                    kTryAgainTwoThen = 0x004834, kOwnStart = 0x004D5A, kOwnStartThen = 0x004D60;
 constexpr uint32_t kStartButtons = 0xFF8B2C, kStartButtonsBefore = 0xFF8B2D, kPromptPlayer = 0x02;
+// EXTEND PLAY (the tournament won, after the ending; player 1's prompt object, its step 0x24 at 004F82): the sport
+// marked cleared (004FA4, into FF8BA0; all three: on at 00512E), CONTINUE or END read from player 1's controls when
+// FF8BDB has his bit (00509E), else player 2's; CONTINUE (FF00C6 0) takes the players in from whose controls pass, FF8BDB
+// into FF8BDC (00510A), then the game select (002700) and the team select. 034262 (a screen's task) reads the buttons of
+// player FF8BDB (FF8B32 + (FF8BDB - 1) x 2)
+constexpr uint32_t kExtendPlay = 0x004F82, kExtendContinue = 0x00510A;
 // The marker over a controlled character (03C928): A1 its tiles, by team (+6D) and whether the team is a player's (BDC):
 // 03CE22 team 0 player "1P", 03CE2A team 1 player "2P", 03CE32 team 0 CPU, 03CE3A team 1 CPU "COM"; 4 frames, by
 // FF06FA; one piece 3x1 blocks, palette 8 (attributes 0x208) at +34 - 0x18
