@@ -162,10 +162,24 @@ constexpr uint32_t kVersusPictureDim = 0x00CAF4, kVersusBorderDim = 0x00CB54;
 constexpr uint8_t kVersusPicturePalette = 4, kVersusBorderPalette = 7;
 // The third panel's palettes (unused on this screen), its picture's and its border's: the 2P panel's, 0x10 on
 constexpr uint8_t kCoopPaletteAdd = 0x10;
+// A frame record the writer at 03C6DE draws (its type 4): +6 a word, its pieces; +8 a long, their places (words x, y:
+// the first from the object's place, each after from the one before); from +12 the pieces (tile, attributes). The piece's
+// palette: +6(a6) bit 7 one of its own (its low 5 bits), else the piece's plus +2F(a6); +7(a6) set: drawn mirrored
+constexpr uint32_t kFramePieces = 6, kFramePlaces = 8, kFrameFirst = 12;
+constexpr uint32_t kObjOwnPalette = 0x06, kObjMirrored = 0x07;
+// The 2P border's frame and its "2P VS" label (a piece of 6 x 2 tiles, the purple plate with the letters in its own
+// colours: 1F8ACC's ninth piece, at -48, 48 from the border's place). The third panel's label: the plate without them
+// (palette 0x18), "CO-OP" written on it in the yellow font in the label's colours (0x19)
+constexpr uint32_t kVersusBorderFrame = 0x1F8ACC;
+constexpr uint16_t kVersusLabel = 0x58D0;
+// (the plate's purple: colour E of the border's palette; the label's top row's third tile, its rows 5-15 opaque)
+constexpr uint32_t kLabelFill = 0xE;
+constexpr uint16_t kLabelSquare = 0x58D2;
+constexpr uint8_t kCoopLabelPalette = 0x18, kCoopTextPalette = 0x19;
 // The object pool's allocator: a free slot in A0, D0 1; none: Z (its count of free slots at FFA6C6)
 constexpr uint32_t kTakeObject = 0x011D28, kFreeObjects = 0xFFA6C6;
-// The yellow italic 16-pixel font (palette 0x11): 0-9 at 2100, A-Z at 210A; "CPU" 210C 2119 211E
-constexpr uint16_t kFontYellow = 0x2100;
+// The yellow italic 16-pixel font (palette 0x11): 0-9 at 2100, A-Z at 210A, "-" 2133
+constexpr uint16_t kFontYellow = 0x2100, kFontDash = 0x2133;
 constexpr uint8_t kTextPalette = 0x11;
 // Where objects' places go in the object list: x + 0x34(a6) | FFA6B6 (the bank, copied to FF06F6), y 0x100 - (0x36(a6) - y -
 // FF06EC), its budget (FF8C70) less one a piece

@@ -21,7 +21,7 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   next), soccer's demonstration and ranking (the board's second and third loops are tennis's and basketball's), and
   not the winnings of all three sports. The opening (Capcom Sports Club's bubbles) is as the board has it.
 - **2P VS CPU** (part of Soccer only; [src/coop.cpp](src/coop.cpp), the mode select in [src/select.cpp](src/select.cpp)):
-  a third panel on the mode select (the 2P VS panel again, "CPU" over it, palettes 0x14-0x17 of its own), played as
+  a third panel on the mode select (the 2P VS panel again, labelled "CO-OP", palettes 0x14-0x17 of its own), played as
   1P PLAY (the tournament) with player 2 on player 1's team. The port says which of team 0's characters each player
   controls (+02), in place of the game's switching for team 0: the one with the ball plays as usual, the other moves,
   volleys (B1) and switches (the fourth button: the teammate in the direction held, a 90-degree cone, else the one
@@ -186,6 +186,12 @@ Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "
   slide in (±0x10 a frame), 4 (`0031B4`): `+28` to 0 when chosen (`003152`: (index & 2) == cursor), else 0xF; y = 0x90 -
   (`+28` >> 1), x = `+58` ± a swing (`003200`, negated for index bit 1); 8 (once `-7F46` = 2) out (`003290`), freed.
   128 pixels wide each: three fit edge to edge (x 0x88, 0x100, 0x178, overlapping by 8: the port's).
+- Labels: a piece of the border's frame, 6 x 2 tiles: "1P PLAY" 58C7, "2P VS" 58D0 (the letters only 1 2 P L A Y V S; the
+  rest of 5880-591F: panel borders, thin-font labels). "2P VS" in colours (border palette): 0-3 the letters' greens
+  (flashing when chosen), 4-7 their darker, 8-B the plate's striped edges, C outline, D shadow, E the purple plate, F
+  clear; its piece's rows 0-4 are clear. The port's "CO-OP": the 2P border drawn by the port (`DrawCoopBorder`, as
+  `03C6DE`), the label's inside covered by its tile 58D2 all in E (palette 0x18), "CO-OP" in the yellow font with its
+  colours taken from the border's (0x19).
 - Palettes: `002F06` on every move (`004398` for cursor 0, `0043B8` else; entries: colours, first, count): pictures
   bright C9D4/CA34, dim CA94/CAF4 (0-2 left, 4-6 right); borders dim CB54, the chosen one (3 or 7) flashing through
   CB74-CBD4 every 4 frames (`002CCA`, tables `0043A8`/`0043D0`). Used on the screen: 00-07, 11, 13, 1B.
@@ -193,7 +199,7 @@ Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "
   left `002CBA`, right `002CAA` (eori #2, `002F06`, sound E1/E2). Read by `0027A8` (clear), `002B84`/`002B62` (skips),
   `002CEA`, `002F14`, `00315A`, `002D9C`. `002D96` takes non-zero as 2P VS. `028834` counts plays.
 - Fonts (object tiles, palette 0x11): small 8 px 2000 + ASCII; pink outlined 16 px 2070 + ASCII (0x20-0x5F); yellow
-  italic 16 px 0-9 2100, A-Z 210A (the port's "CPU": 210C 2119 211E); huge yellow 32×32 (w2h2) 2240+; thin A-Z 2340+.
+  italic 16 px 0-9 2100, A-Z 210A, "-" 2133 (sprites: colour F is the clear one, not 0); huge yellow 32×32 (w2h2) 2240+; thin A-Z 2340+.
   Words: 20E0 "INSERT COIN PRESS START", 20EC MODE, 20EE GAME, 2210-221F WINS / FIELD SELECT / TEAM SELECT; panel labels
   in the 58E0-5900 rows (PLAYER SELECT, COURT, TOURNAMENT, HANDICAP). Scroll 1: 0x3000 + ASCII.
 - The object pool (allocator `011D28`, run by `040E3C`): 48 slots FFBB3E-FFD2BE, its free count at FFA6C6.

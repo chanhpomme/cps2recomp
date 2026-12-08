@@ -7,8 +7,8 @@
 // basketball panels are not drawn should it be seen.
 //
 // The mode select has a third entry, 2P VS CPU: a third panel on the right, the 2P VS panel's picture and border again
-// (two more of the game's panel objects, kObjIndex 2 and 3) with "CPU" over it in the game's yellow font, chosen with
-// the cursor at 4. The three panels side by side fill the screen; the corner logos make room. Its colours are the 2P
+// (two more of the game's panel objects, kObjIndex 2 and 3), its label "CO-OP" (the border drawn here: the plate with
+// its letters covered, "CO-OP" in the game's yellow font in the label's colours), chosen with the cursor at 4. The three panels side by side fill the screen; the corner logos make room. Its colours are the 2P
 // panel's in palettes of their own (0x14-0x17), bright and flashing when it is chosen, dim when not (and the 2P panel's
 // dim then). Chosen, the game goes on as 1P PLAY (the tournament), with two players on the team (coop.cpp).
 #include "parts.h"
@@ -26,8 +26,8 @@ namespace {
     } g_mem;
     // (never longer than this, whatever happens: 10 seconds)
     constexpr int32_t kMostSkipped = 600;
-    // ("CPU", where on the third panel: from its border's place, the list's pixels)
-    constexpr int kTextX = -24, kTextY = 30, kLetter = 16;
+    // ("CO-OP", where on the third panel's label: from its place, the list's pixels; a letter's width)
+    constexpr int kCoopTextX = 6, kCoopTextY = 10, kLetter = 16;
 
     bool IsCoopPanel(uint32_t obj) {
         return obj != 0 && (obj == g_mem.coopPanel[0] || obj == g_mem.coopPanel[1]);
@@ -171,6 +171,55 @@ namespace {
         }
         return false;
     }
+
+    // The third panel's border, drawn here as the game's writer (03C6DE) draws the 2P border; on its label's plate, the
+    // letters covered (the plate's purple, in 16-pixel squares of the plate's top row) and "CO-OP" written
+    void DrawCoopLabel(M68K &c, int x, int y) {
+        // (the plate's inside, from the label's place: x 2-91, y 9-26; the squares: tile 58D2, its rows 5-15 opaque,
+        // all its colours the plate's)
+        static constexpr int kSquareX[] = {2, 18, 34, 50, 66, 76}, kSquareY[] = {4, 11};
+        const uint32_t border = kObjectPalettes + (kVersusBorderPalette + kCoopPaletteAdd) * 32u;
+        const uint16_t fill = Ram16(border + kLabelFill * 2);
+        for (uint32_t n = 0; n < 15; n++) { // (15 is the clear colour)
+            SetRam16(kObjectPalettes + kCoopLabelPalette * 32u + n * 2, fill);
+        }
+        for (int sy : kSquareY) {
+            for (int sx : kSquareX) {
+                PutPiece(c, x + sx, y + sy, kLabelSquare, kCoopLabelPalette);
+            }
+        }
+        // (the yellow font's colours, 0x11, as the labels' letters have theirs, from the border's palette: so dim, bright
+        // and shimmering with the other labels. The font: 0 its outline, 1-8 white to yellow, 9-D gold, E its shadow;
+        // the border's: 0-3 the letters' greens, 4-7 their darker ones, C the outline, D the shadow)
+        static constexpr uint8_t kFromBorder[15] = {0xC, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 7, 0xD};
+        for (uint32_t n = 0; n < 15; n++) {
+            SetRam16(kObjectPalettes + kCoopTextPalette * 32u + n * 2, Ram16(border + kFromBorder[n] * 2u));
+        }
+        static constexpr uint16_t kCoop[] = {kFontYellow + 10 + ('C' - 'A'), kFontYellow + 10 + ('O' - 'A'), kFontDash,
+                                             kFontYellow + 10 + ('O' - 'A'), kFontYellow + 10 + ('P' - 'A')};
+        int n = 0;
+        for (uint16_t tile : kCoop) {
+            PutPiece(c, x + kCoopTextX + n++ * kLetter, y + kCoopTextY, tile, kCoopTextPalette);
+        }
+        SetRam8(kPaletteChanged, 0xFF);
+    }
+    void DrawCoopBorder(M68K &c, uint32_t obj) {
+        const uint32_t frame = Ram32(obj + kObjFrame) & 0xFFFFFF;
+        const uint32_t places = (static_cast<uint32_t>(ProgramWord(frame + kFramePlaces)) << 16) |
+                                ProgramWord(frame + kFramePlaces + 2);
+        const int pieces = ProgramWord(frame + kFramePieces);
+        int x = static_cast<int16_t>(Ram16(obj + kObjScreenX)), y = 0x100 - static_cast<int16_t>(Ram16(obj + kObjScreenY));
+        for (int n = 0; n < pieces; n++) {
+            x += static_cast<int16_t>(ProgramWord(places + n * 4));
+            y += static_cast<int16_t>(ProgramWord(places + n * 4 + 2));
+            const uint16_t tile = ProgramWord(frame + kFrameFirst + n * 4);
+            const uint16_t attributes = ProgramWord(frame + kFrameFirst + n * 4 + 2);
+            PutPiece(c, x, y, tile, static_cast<uint16_t>(attributes + static_cast<int8_t>(Ram8(obj + kObjPaletteAdd))));
+            if (tile == kVersusLabel) {
+                DrawCoopLabel(c, x, y);
+            }
+        }
+    }
 } // namespace
 
 bool SelectSkipping() {
@@ -216,8 +265,7 @@ bool SelectPalettes(M68K &c) {
 }
 
 // The game select's tennis and basketball panels, and the mode select's corner logos: not drawn. The mode select's
-// panels: three side by side, the third with its own palettes and "CPU" (written where the corner logo would be: the
-// last list, over the panels).
+// panels: three side by side, the third with its own palettes and its border drawn here, "CO-OP" on its label.
 Drawn SelectObject(M68K &c, uint32_t obj) {
     const uint32_t handler = Ram32(obj + kObjHandler);
     if (handler == kPanelHandler && Ram8(obj + kObjIndex) != kPlaceSoccer) {
@@ -229,22 +277,17 @@ Drawn SelectObject(M68K &c, uint32_t obj) {
             SetRam16(obj + kPanelSettledX, static_cast<uint16_t>(kPanelRightX));
             SetRam8(obj + kObjPaletteAdd, static_cast<uint8_t>((index == 2 ? kVersusBorderPalette : kVersusPicturePalette) +
                                                                kCoopPaletteAdd));
+            if (index == 2 && (Ram32(obj + kObjFrame) & 0xFFFFFF) == kVersusBorderFrame && !(Ram8(obj + kObjOwnPalette) & 0x80) &&
+                Ram8(obj + kObjMirrored) == 0) {
+                DrawCoopBorder(c, obj);
+                return Drawn::Hidden;
+            }
         } else if (g_mem.coopPanel[0] != 0) {
             SetRam16(obj + kPanelSettledX, static_cast<uint16_t>(index < 2 ? kPanelLeftX : kPanelMiddleX));
         }
         return Drawn::AsIs;
     }
     if (handler == kSportLogoHandler && Ram8(obj + kObjKind) == kSportLogoSmall) {
-        const uint32_t border = g_mem.coopPanel[0];
-        if (border != 0 && Ram8(border + kObjActive) != 0 && Ram32(border + kObjHandler) == kPanelHandlerMode &&
-            Ram8(obj + kObjIndex) == 0) {
-            static constexpr char kCpu[] = "CPU";
-            const int x = static_cast<int16_t>(Ram16(border + kObjScreenX)) + kTextX;
-            const int y = 0x100 - static_cast<int16_t>(Ram16(border + kObjScreenY)) + kTextY;
-            for (int n = 0; n < 3; n++) {
-                PutPiece(c, x + n * kLetter, y, static_cast<uint16_t>(kFontYellow + 10 + (kCpu[n] - 'A')), kTextPalette);
-            }
-        }
         return Drawn::Hidden;
     }
     return Drawn::AsIs;
