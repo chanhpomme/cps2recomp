@@ -40,6 +40,8 @@ constexpr uint32_t kObjHandler = 0x30; // long: its routine
 // budget, 0xC70(a5)), the second chooses the writer by a jump at 03C5A4 (0 03C612, 4 03C6DE, 8 03C67A), which put the
 // pieces in the object list (A4).
 constexpr uint32_t kDrawObject = 0x03C552;
+// (03C59A: its pieces written, A4 past them: the routine goes on to 03C36A)
+constexpr uint32_t kObjectDrawn = 0x03C59A;
 // The game select's and mode select's task: its step (+0x10 of its slot) chooses by the jump at 0026E4: 0 002700 the
 // game select set up (its own +0x12 0 the first frame), 4 00295A the game select, 8 002B12 a sport chosen, 0xC 002B96 the
 // mode select set up, 0x10 002C60 the mode select, 0x14 002D22
@@ -273,6 +275,11 @@ constexpr uint8_t kDebugRadar = 0x10;
 constexpr uint32_t kMatchClock = 0xFF8C92, kClockTicks = 0x078230, kClockDrawn = 0x07828A, kClockTicksOther = 0x1E1EDE,
                    kClockDrawnOther = 0x1E1FA6;
 constexpr uint32_t kChrRole = 0x05, kChrHeading = 0xE2;
+// The boot screen (after the memory test): each region's three lines (from 0236E6; each a word, its row, its colour, the
+// text, FE the next line, FF the end), the first "      C A P C O M   S P O R T S   C L U B" (41 characters; the
+// version "9 7 1 0 1 7" under it, centred on the same column), in eight copies
+constexpr uint32_t kBootTitles[] = {0x0236F3, 0x023762, 0x0237D1, 0x023840, 0x0238B1, 0x023920, 0x02398F, 0x0239FF};
+constexpr uint32_t kBootTitleSize = 41;
 // --- Teams (PROGRESS.md "Teams") ---
 //
 // A team select slot (a flag's place) is turned into a country by the table FF8B50 points at (B50[slot]; the region's,

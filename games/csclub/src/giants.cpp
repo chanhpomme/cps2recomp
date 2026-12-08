@@ -12,10 +12,9 @@
 // about its chin (the chin stays where it was), and cut into tiles (the same tile once); every ball's frame
 // (kBallFramesFrom-To) the same, the whole ball three times as big about its bottom (it stays on the ground).
 //
-// As the draw routine (03C552) is about to draw a character or the ball, the big picture's pieces go into the object
-// list first (in front: the list's first entries are), placed, mirrored and coloured as the game's writers do theirs
-// (03C814 a character's, 03C6DE and 03C67A the ball's), then the game draws its own behind them (the small head, the
-// small ball covered).
+// As the draw routine (03C552) has written a character's or the ball's pieces (03C59A), the big picture's go into the
+// object list after them (in front: on a CPS2 the list's later entries are), placed, mirrored and coloured as the
+// game's writers do theirs (03C814 a character's, 03C6DE and 03C67A the ball's): the small head, the small ball covered.
 #include "parts.h"
 
 #include <algorithm>
@@ -271,7 +270,7 @@ namespace {
         }
     };
 
-    // The big pictures' pieces into the object list, in front of the object's own
+    // The big pictures' pieces into the object list, after (in front of) the object's own
     void PutMade(M68K &c, uint32_t obj, const Made &made, uint16_t type, bool character) {
         if (Ram16(kObjNoBudget) == 0) {
             const uint16_t left = Ram16(kObjBudget);

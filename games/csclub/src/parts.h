@@ -65,6 +65,8 @@ bool SelectPalettes(M68K &c);
 void RegisterTitle();
 Drawn TitleObject(M68K &c, uint32_t obj);
 void TitleFrame();
+// Each frame (and as a state is put back): the boot screen's title as Soccer only has it
+void TitleBeforeFrame();
 void TitleState(Archive &ar);
 
 // attract.cpp
@@ -86,7 +88,7 @@ void CheatsBeforeFrame(Machine &machine);
 void CheatsState(Archive &ar);
 
 // giants.cpp: Big heads and Giant ball (cheats), their big pictures made as the graphics load, drawn in front of the
-// characters' and the ball's own
+// characters' and the ball's own (after them in the object list: GiantsObject at 03C59A, the pieces written)
 void RegisterGiants();
 void MakeGiants(uint8_t *graphics, size_t size);
 void GiantsObject(M68K &c, uint32_t obj);

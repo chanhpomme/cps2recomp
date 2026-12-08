@@ -80,17 +80,22 @@ namespace {
     // 03C552, an object about to be drawn: each part says what it makes of it. One not drawn leaves by the routine's
     // own way out for an object not shown (03C5A2, an rts).
     bool DrawObject(M68K &c) {
-        const uint32_t obj = c.a[6] & 0xFFFFFF;
-        GiantsObject(c, obj); // (cheats: with or without Soccer only)
         if (!SoccerOnly()) {
             return false;
         }
+        const uint32_t obj = c.a[6] & 0xFFFFFF;
         for (Drawn (*part)(M68K &, uint32_t) : {TitleObject, SelectObject, CoopObject, TeamsObject, FlagsObject}) {
             if (part(c, obj) == Drawn::Hidden) {
                 Return(c);
                 return true;
             }
         }
+        return false;
+    }
+
+    // 03C59A, an object's pieces written: the cheats' big pictures after them (in front: the list's later entries are)
+    bool ObjectDrawn(M68K &c) {
+        GiantsObject(c, c.a[6] & 0xFFFFFF);
         return false;
     }
 
@@ -102,6 +107,7 @@ namespace {
     void BeforeFrame(Machine &machine) {
         CoopBeforeFrame(machine.players);
         CheatsBeforeFrame(machine);
+        TitleBeforeFrame();
         CountriesBeforeFrame();
         TeamsBeforeFrame();
     }
@@ -134,6 +140,7 @@ void RegisterGame() {
                              "China, Korea, Taiwan, Singapore, Australia). Off: all three sports, as the board has them.",
                              kFeatureEnhanced});
     AddHook(HookAt(kDrawObject), "DrawObject", DrawObject);
+    AddHook(HookAt(kObjectDrawn), "ObjectDrawn", ObjectDrawn);
     AddHook(HookAt(kLoadObjectPalettes), "LoadObjectPalettes", LoadObjectPalettes);
     RegisterTitle();
     RegisterAttract();

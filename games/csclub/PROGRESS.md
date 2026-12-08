@@ -9,7 +9,10 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - Builds and runs: 73,766 68000 instructions translated (5,400 entries from `make explore` and play), the sound
   program's 4,568, nothing left to the interpreter in a 4,000-frame run.
 - **Soccer only** (`soccer_only`, Game, on in the Enhanced preset; [src/game.cpp](src/game.cpp)): Kick Stars as a game
-  of its own. The title shows Kick Stars' logo in place of Capcom Sports Club's, on soccer's green background (pattern
+  of its own. The boot screen (after the memory test) reads "KICK STARS" over the version and region (its text
+  written over the program ROM's data: eight copies of the line, one a region, from `0236F3`; each record a word, the
+  row, the colour, the text with a space between letters, FE the next line, FF the end; the game's put back when off).
+  The title shows Kick Stars' logo in place of Capcom Sports Club's, on soccer's green background (pattern
   and map), without the three characters, the pieces that build the old logo or the "STARRING" line; it fades in from
   white in Kick Stars' colours, with no voice in the attract mode (neither EB at the flash nor the 40/60 voice). The menu
   (a coin in), silent on the board, says "Kick Stars!" (E7) in place of the 40/60 voice, then plays the attract mode's
@@ -65,10 +68,10 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   records, 1,497 with a head) is drawn whole, its head found (hair colours 13-14, the skin 9-12 joined to it within a
   head's size, each row's eyes and mouth between) and made twice as big about the chin; every ball frame
   (`21EAE0`-`21ED90`, types 0xC and 4: a 14-pixel ball) three times as big about its bottom. Cut into tiles (each
-  once: about 5,700 for the heads) in the graphics' empty first bank from tile `0100`. As the draw routine is about to
-  draw a character or the ball, the big picture's pieces go into the object list first (the list's first entries are
-  in front), placed, mirrored and coloured as `03C814` (a character's) or `03C6DE`/`03C67A` (the ball's) place theirs,
-  the object budget (`FF8C70`) charged; the game's own then go behind. The markers (`03C952`) are raised 20 pixels over
+  once: about 5,700 for the heads) in the graphics' empty first bank from tile `0100`. As the draw routine has written a
+  character's or the ball's pieces (`03C59A`), the big picture's go into the object list after them (on a CPS2 the
+  list's later entries are in front: first, they went behind, the small head showing over the big one), placed, mirrored and coloured as `03C814` (a character's) or `03C6DE`/`03C67A` (the ball's) place theirs,
+  the object budget (`FF8C70`) charged. The markers (`03C952`) are raised 20 pixels over
   the big heads (the game's own drawn by the port then: `03CE22`/`03CE2A` a player's, `03CE32`/`03CE3A` the CPU's).
 - **Markers' arrows** (Soccer only, every mode; [src/markers.cpp](src/markers.cpp)): a player's arrow points the way
   his team scores (team 0 to the right, past x 0x500; team 1 to the left): co-op's player 2 "2P>". A player's character
@@ -97,7 +100,7 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - `game.cpp`: the feature, the hooks shared by parts (the draw routine 03C552: each part says what it makes of an
   object; the palette loader 02639E), `PutPiece` (a piece into the object list, through the bus: object memory is not
   work RAM), the frame and the state.
-- `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the title as Kick Stars'. `select.cpp`: the game
+- `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the boot screen's line and the title as Kick Stars'. `select.cpp`: the game
   select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
   CPU. `cheats.cpp`: the idle CPU team, the clock stopped, the debug radar and menu. `giants.cpp`: big heads and a giant
   ball (cheats drawn).
@@ -182,6 +185,7 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `078022` | The results' small flag. Hooked (flags.cpp): Portugal's and the Netherlands' |
 | `028D66` | Test mode's task waking. Hooked (the Debug menu command): the developers' test menu (`02ADC2`) |
 | `078230`, `1E1EDE` | The match clock's tick, each frame (`FF8C95` from `FF0AF2` each second, the digits borrowed; 0'00" time up; `FF0AF4` counts the seconds for the crowd's cheers), then drawn at `07828A`, `1E1FA6` (`07829C` a sound at 1'05"). 2'00" set at `0780E4` (3'00" when `FF8BF1`). Hooked (`infinite_time`): straight to its drawing |
+| `03C59A` | An object's pieces written (A4 past them; on to `03C36A`). Hooked (`ObjectDrawn`, giants.cpp): the big heads and the giant ball after them, in front (a CPS2's later list entries are in front) |
 | `03C814` | A character's pieces (type 4 with A6 below the ball, `FFB5FE`; from `03C6DE`): a piece's palette not 4, 5 or E has the team's two added (`+6D` × 2), `+6` negative its own; mirrored (`+7`) x = `+34` - place - width, flipped. The giants' big heads are placed by it (giants.cpp) |
 | `03C14A` | The match's objects about to be drawn. Hooked (`debug_radar`): the debug switches' radar bit set |
 | `04FF94`, `0502AA` | An AI character's heading (`+E2`), an AI team's next move. Hooked (`idle_cpu`): none for the CPU team's field players in play |

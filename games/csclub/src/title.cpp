@@ -5,11 +5,13 @@
 // background (pattern and map), without the three characters, the pieces that build the old logo or the "STARRING"
 // line; it fades in from white in Kick Stars' colours. No voice in the attract mode; on the menu (a coin in, silent on
 // the board) "Kick Stars!", then the attract mode's music. Everything is the game's own, for soccer, where it would
-// show Capcom Sports Club's.
+// show Capcom Sports Club's. The boot screen's first line reads "KICK STARS" (written over its text in the program
+// ROM's data while Soccer only is on, the game's put back when off).
 #include "parts.h"
 #include "state.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace cps2recomp::csclub {
 
@@ -17,6 +19,12 @@ namespace {
     struct Memory {
         int32_t musicIn = 0; // frames until the menu's music, after its "Kick Stars!" (0: none to come)
     } g_mem;
+    // The boot screen's title as Kick Stars': centred on the version's column, as the game's is
+    constexpr char kBootKickStars[kBootTitleSize + 1] = "              K I C K   S T A R S        ";
+    static_assert(sizeof(kBootKickStars) == kBootTitleSize + 1);
+    bool g_bootMade = false;
+    uint8_t g_bootKept[std::size(kBootTitles)][kBootTitleSize];
+
     // ("Kick Stars!" is a second long, and gone a quarter of one after)
     constexpr int32_t kVoiceFrames = 75;
 
@@ -143,6 +151,22 @@ Drawn TitleObject(M68K &, uint32_t obj) {
     SetRam16(obj + kObjY, static_cast<uint16_t>(kKickStarsLogoY));
     SetRam8(obj + kObjPaletteAdd, 0);
     return Drawn::AsIs;
+}
+
+void TitleBeforeFrame() {
+    if (SoccerOnly() == g_bootMade) {
+        return;
+    }
+    g_bootMade = SoccerOnly();
+    for (size_t n = 0; n < std::size(kBootTitles); n++) {
+        uint8_t *text = Program(kBootTitles[n]);
+        if (g_bootMade) {
+            std::memcpy(g_bootKept[n], text, kBootTitleSize);
+            std::memcpy(text, kBootKickStars, kBootTitleSize);
+        } else {
+            std::memcpy(text, g_bootKept[n], kBootTitleSize);
+        }
+    }
 }
 
 void TitleFrame() {
