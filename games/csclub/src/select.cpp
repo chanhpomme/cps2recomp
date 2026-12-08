@@ -188,18 +188,25 @@ namespace {
                 PutPiece(c, x + sx, y + sy, kLabelSquare, kCoopLabelPalette);
             }
         }
-        // (the yellow font's colours, 0x11, as the labels' letters have theirs, from the border's palette: so dim, bright
-        // and shimmering with the other labels. The font: 0 its outline, 1-8 white to yellow, 9-D gold, E its shadow;
-        // the border's: 0-3 the letters' greens, 4-7 their darker ones, C the outline, D the shadow)
-        static constexpr uint8_t kFromBorder[15] = {0xC, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 7, 0xD};
-        for (uint32_t n = 0; n < 15; n++) {
-            SetRam16(kObjectPalettes + kCoopTextPalette * 32u + n * 2, Ram16(border + kFromBorder[n] * 2u));
+        // (the yellow font's colours as the labels' letters have theirs, from the border's palette, so dim, bright and
+        // shining with the other labels: their letters are drawn in stripes of its colours 0-3, which flash in turn when
+        // the panel is chosen (002CCA), so the stripes run. The font's letters are in rows of its colours (0 the outline,
+        // 1 to D from the top, E the shadow): each row the next of 0-3, so it shines in stripes too, and each letter a
+        // step on from the one before (a palette of its own, kCoopTextPalettes), so they run across it)
+        for (uint32_t phase = 0; phase < kStripes; phase++) {
+            const uint32_t to = kObjectPalettes + kCoopTextPalettes[phase] * 32u;
+            SetRam16(to, Ram16(border + kLabelOutline * 2));
+            for (uint32_t n = 1; n < 14; n++) {
+                SetRam16(to + n * 2, Ram16(border + ((n + phase) % kStripes) * 2));
+            }
+            SetRam16(to + 14 * 2, Ram16(border + kLabelShadow * 2));
         }
         static constexpr uint16_t kCoop[] = {kFontYellow + 10 + ('C' - 'A'), kFontYellow + 10 + ('O' - 'A'), kFontDash,
                                              kFontYellow + 10 + ('O' - 'A'), kFontYellow + 10 + ('P' - 'A')};
         int n = 0;
         for (uint16_t tile : kCoop) {
-            PutPiece(c, x + kCoopTextX + n++ * kLetter, y + kCoopTextY, tile, kCoopTextPalette);
+            PutPiece(c, x + kCoopTextX + n * kLetter, y + kCoopTextY, tile, kCoopTextPalettes[n % kStripes]);
+            n++;
         }
         SetRam8(kPaletteChanged, 0xFF);
     }

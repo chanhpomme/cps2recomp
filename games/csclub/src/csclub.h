@@ -169,13 +169,17 @@ constexpr uint32_t kFramePieces = 6, kFramePlaces = 8, kFrameFirst = 12;
 constexpr uint32_t kObjOwnPalette = 0x06, kObjMirrored = 0x07;
 // The 2P border's frame and its "2P VS" label (a piece of 6 x 2 tiles, the purple plate with the letters in its own
 // colours: 1F8ACC's ninth piece, at -48, 48 from the border's place). The third panel's label: the plate without them
-// (palette 0x18), "CO-OP" written on it in the yellow font in the label's colours (0x19)
+// (palette 0x18), "CO-OP" written on it in the yellow font in the label's colours (0x19, 0x1A, 0x1C, 0x1D)
 constexpr uint32_t kVersusBorderFrame = 0x1F8ACC;
 constexpr uint16_t kVersusLabel = 0x58D0;
 // (the plate's purple: colour E of the border's palette; the label's top row's third tile, its rows 5-15 opaque)
 constexpr uint32_t kLabelFill = 0xE;
 constexpr uint16_t kLabelSquare = 0x58D2;
-constexpr uint8_t kCoopLabelPalette = 0x18, kCoopTextPalette = 0x19;
+constexpr uint8_t kCoopLabelPalette = 0x18;
+// (the border's colours: 0-3 the letters' stripes, C their outline, D their shadow; "CO-OP"'s palettes, one for each
+// step of the stripes: free on this screen)
+constexpr uint32_t kStripes = 4, kLabelOutline = 0xC, kLabelShadow = 0xD;
+constexpr uint8_t kCoopTextPalettes[kStripes] = {0x19, 0x1A, 0x1C, 0x1D};
 // The object pool's allocator: a free slot in A0, D0 1; none: Z (its count of free slots at FFA6C6)
 constexpr uint32_t kTakeObject = 0x011D28, kFreeObjects = 0xFFA6C6;
 // The yellow italic 16-pixel font (palette 0x11): 0-9 at 2100, A-Z at 210A, "-" 2133

@@ -203,7 +203,10 @@ Graphics tiles seen: game select panels `5524`-`55E0` (borders `55A5`-`55A8`), "
   (flashing when chosen), 4-7 their darker, 8-B the plate's striped edges, C outline, D shadow, E the purple plate, F
   clear; its piece's rows 0-4 are clear. The port's "CO-OP": the 2P border drawn by the port (`DrawCoopBorder`, as
   `03C6DE`), the label's inside covered by its tile 58D2 all in E (palette 0x18), "CO-OP" in the yellow font with its
-  colours taken from the border's (0x19).
+  colours taken from the border's: the labels shine by their letters' diagonal stripes of colours 0-3, which `002CCA`
+  turns every 4 frames; the font's letters are in rows of colours (1 to D from the top), so each row takes the next of
+  0-3, and each letter a step on from the one before (palettes 0x19, 0x1A, 0x1C, 0x1D, free on this screen): the
+  stripes run as the others' do.
 - Palettes: `002F06` on every move (`004398` for cursor 0, `0043B8` else; entries: colours, first, count): pictures
   bright C9D4/CA34, dim CA94/CAF4 (0-2 left, 4-6 right); borders dim CB54, the chosen one (3 or 7) flashing through
   CB74-CBD4 every 4 frames (`002CCA`, tables `0043A8`/`0043D0`). Used on the screen: 00-07, 11, 13, 1B.
