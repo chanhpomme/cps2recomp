@@ -78,7 +78,7 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - **Infinite time** (`infinite_time`, Cheats; [src/cheats.cpp](src/cheats.cpp)): the match clock (`FF8C92`-`FF8C95`:
   minutes, tens, units, the second's frames) never ticks: its tick (`078230`; another sport's `1E1EDE`) goes straight
   to its drawing (`07828A`; `1E1FA6`). The match goes on till the player leaves it.
-- **Golden goal** (`golden_goal`, Cheats; [src/golden.cpp](src/golden.cpp)): level at the end of the time, injury time
+- **Golden goal** (Soccer only's rule, no setting of its own; [src/golden.cpp](src/golden.cpp)): level at the end of the time, injury time
   never runs out (its step, `07830A`, goes on at `0783B8` counting nothing) and is called GOLDEN GOAL: the next goal
   wins. Level at 0'00", always (even without stoppages); level only after a goal in the game's own injury time, from
   there; not level, injury time is the game's. While it goes on, injury time's frames (`FF0AF0`) are kept at 0x7FFF;
@@ -92,8 +92,8 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
   game's 8 would make 83, more than the 80 between the scores), tiles `FF00`-`FF24`. Checked by a test bot: golden
   goals by either team (the match over about 270 frames after, a win on to the next match, a loss to TRY AGAIN), one
   37 seconds long (past the game's 20), an equaliser in the game's injury time going on to golden goal, a lead at
-  0'00" (the game's injury time, as without it), the cheat off (a draw lost, as the game); three movies rolled back
-  (identical).
+  0'00" (the game's injury time, as without it), off (a draw lost, as the game); three movies rolled back (identical).
+  (A cheat, `golden_goal`, at first: Soccer only's own rule since.)
 - **Big heads** and **Giant ball** (`big_heads`, `giant_ball`, Cheats; [src/giants.cpp](src/giants.cpp)): only drawn
   (the game plays as it does). As the graphics load, every soccer character's frame (type 4, `21E000`-`22A000`: 1,627
   records, 1,497 with a head) is drawn whole, its head found (hair colours 13-14, the skin 9-12 joined to it within a
@@ -144,7 +144,7 @@ are named in [src/csclub.h](src/csclub.h), which the sources use.
 - `sound.cpp`: sounds and music into the game's sound queue. `title.cpp`: the boot screen's line and the title as Kick Stars'. `select.cpp`: the game
   select run unseen, the mode select's third entry. `attract.cpp`: the attract mode, soccer alone. `coop.cpp`: 2P VS
   CPU. `cheats.cpp`: the idle CPU team, the clock stopped, the debug radar and menu. `giants.cpp`: big heads and a giant
-  ball (cheats drawn). `golden.cpp`: the Golden goal cheat.
+  ball (cheats drawn). `golden.cpp`: golden goal.
 - After the tournament won (EXTEND PLAY, CONTINUE): the game select shows a moment (soccer chosen, the cursor kept on
   it: the board would move it to a sport left), then the team select (no mode select).
 - Not verified: the unseen run in the window (headless shots show every frame); `check-rollback` passes but its 3,000
@@ -203,7 +203,7 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `011BBC` | Animation stepper: the next script step's frame into `+12`, the script on into `+16` |
 | `011CA0`-`011D26` | Put A6 on one of the draw lists if in use and shown |
 | `011D28` | Take a free object slot (A0; Z set when none) |
-| `03C552` | **Draw one object** from its frame record: count from the frame's object budget (`0xC70(a5)`), then the writer chosen by the record's second word (jump at `03C5A4`: 0 → `03C612`, 4 → `03C6DE`, 8 → `03C67A`), which writes the pieces to the object list (A4). Its `rts` at `03C5A2` is how an object is skipped. Hooked: `DrawObject` (the Golden goal cheat's announcement first, Soccer only or not) |
+| `03C552` | **Draw one object** from its frame record: count from the frame's object budget (`0xC70(a5)`), then the writer chosen by the record's second word (jump at `03C5A4`: 0 → `03C612`, 4 → `03C6DE`, 8 → `03C67A`), which writes the pieces to the object list (A4). Its `rts` at `03C5A2` is how an object is skipped. Hooked: `DrawObject` (golden goal's announcement first) |
 | `03C6DE` | Frame writer type 4: block objects, positions from the long after the count |
 | `0029A2` | Game select, each frame: input (`002E68`), then left/right by the jump table at `0029BE` (indexed by `FF8BA0`: one sport left → no movement) |
 | `0029DE` | Game select left/right: right `002A3A`, left `002A64`, both past cleared sports. Hooked: `SelectMove` |
@@ -227,8 +227,8 @@ palette and the layers were all right; it was the first thing that went wrong).
 | `078022` | The results' small flag. Hooked (flags.cpp): Portugal's and the Netherlands' |
 | `028D66` | Test mode's task waking. Hooked (the Debug menu command): the developers' test menu (`02ADC2`) |
 | `078230`, `1E1EDE` | The match clock's tick, each frame (`FF8C95` from `FF0AF2` each second, the digits borrowed; 0'00" time up; `FF0AF4` counts the seconds for the crowd's cheers), then drawn at `07828A`, `1E1FA6` (`07829C` a sound at 1'05"). 2'00" set at `0780E4` (3'00" when `FF8BF1`). Hooked (`infinite_time`): straight to its drawing |
-| `07830A`, `0783B8` | Injury time's step (the clock's task, in play only) and its going on (the label "INJURY TIME" in the clock's place, then `rts`). Hooked (`golden_goal`): `InjuryTime`, `InjuryLabel` |
-| `049498`, `0495BE` | The time's announcements made (2'30" ... 0'01"); 0'01" "INJURY TIME" (`0497C2`, "LOSS TIME" `0497AA` with `FF8C0B` 0). Drawn as GOLDEN GOAL by `golden_goal` (golden.cpp, from `DrawObject`) |
+| `07830A`, `0783B8` | Injury time's step (the clock's task, in play only) and its going on (the label "INJURY TIME" in the clock's place, then `rts`). Hooked (golden goal, Soccer only): `InjuryTime`, `InjuryLabel` |
+| `049498`, `0495BE` | The time's announcements made (2'30" ... 0'01"); 0'01" "INJURY TIME" (`0497C2`, "LOSS TIME" `0497AA` with `FF8C0B` 0). Drawn as GOLDEN GOAL by golden goal (golden.cpp, from `DrawObject`, Soccer only) |
 | `03C59A` | An object's pieces written (A4 past them; on to `03C36A`). Hooked (`ObjectDrawn`, giants.cpp, markers.cpp): the big heads and the giant ball after them, in front (a CPS2's later list entries are in front), then a player's marker kept below the score's line |
 | `022E4C`, `022E04`, `022EC2` | Scroll 1's texts: text D1 from the table `023674` (word offsets; each line x, y, colour, the letters, FE the next, FF the end; D1 negative clears), letters `3300` + the character (`3000` + by `022E04`), at `906408` + x × 128 + y × 4. "PRESS 1P OR 2P START" is text 0x17 (by `00593E`, with the credits) |
 | `03C0FA`, `03C130` | The objects' list begun each frame: its budget 0x341, A4 at `708010` from `03C130`. Hooked (`ObjectListBegins`, Soccer only): the title's PRESS START letters first in it |

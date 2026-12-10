@@ -91,7 +91,7 @@ void CheatsState(Archive &ar);
 
 // giants.cpp: Big heads and Giant ball (cheats), their big pictures made as the graphics load, drawn in front of the
 // characters' and the ball's own (after them in the object list: GiantsObject at 03C59A, the pieces written)
-// golden.cpp: the Golden goal cheat (injury time on while the scores are level, "GOLDEN GOAL": the next goal wins)
+// golden.cpp: golden goal, Soccer only (injury time on while the scores are level, "GOLDEN GOAL": the next goal wins)
 void RegisterGolden();
 void MakeGoldenGoal(uint8_t *graphics, size_t size);
 Drawn GoldenObject(M68K &c, uint32_t obj);

@@ -83,7 +83,7 @@ namespace {
     // own way out for an object not shown (03C5A2, an rts).
     bool DrawObject(M68K &c) {
         const uint32_t obj = c.a[6] & 0xFFFFFF;
-        // (the Golden goal cheat's, Soccer only or not)
+        // (golden goal's announcement)
         if (GoldenObject(c, obj) == Drawn::Hidden) {
             Return(c);
             return true;
@@ -148,7 +148,9 @@ void RegisterGame() {
                              "Kick Stars alone: the title is Kick Stars' (its logo, on the green background), the attract "
                              "mode shows soccer only, Start goes straight to the mode select, which adds 2P VS CPU (two "
                              "players on one team), and 18 teams to choose (STAR, Portugal, the Netherlands, the UK, the USA, "
-                             "China, Korea, Taiwan, Singapore, Australia). Off: all three sports, as the board has them.",
+                             "China, Korea, Taiwan, Singapore, Australia). Level at the end of the time, golden goal: injury "
+                             "time goes on till the next goal, which wins the match. Off: all three sports, as the board has "
+                             "them.",
                              kFeatureEnhanced});
     AddHook(HookAt(kDrawObject), "DrawObject", DrawObject);
     AddHook(HookAt(kObjectDrawn), "ObjectDrawn", ObjectDrawn);

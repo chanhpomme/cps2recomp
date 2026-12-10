@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Chanh Allaux
 //
-// Capcom Sports Club, Kick Stars: the Golden goal cheat. At 0'00" the game plays injury time for the stoppages (20
-// seconds at most), then the match ends, level or not (a 1P tournament's draw is lost). With the cheat, injury time never
-// runs out while the scores are level, and is called GOLDEN GOAL: the next goal wins, the match ending after its
-// celebration (as its kickoff is taken: the game ends matches in play only). Level at 0'00", it always goes on (even without stoppages); level only after a goal in
-// the game's own injury time, it goes on from there. Not level, injury time is the game's.
+// Capcom Sports Club, Kick Stars: golden goal (Soccer only's rule, not a setting of its own). At 0'00" the game plays
+// injury time for the stoppages (20 seconds at most), then the match ends, level or not (a 1P tournament's draw is lost).
+// Soccer only, injury time never runs out while the scores are level, and is called GOLDEN GOAL: the next goal wins, the
+// match ending after its celebration (as its kickoff is taken: the game ends matches in play only). Level at 0'00", it
+// always goes on (even without stoppages); level only after a goal in the game's own injury time, it goes on from there.
+// Not level, injury time is the game's. (Soccer only off: the board's own rule, a draw.)
 //
 // While golden goal goes on, injury time's frames (FF0AF0, 0x4B0 at most) are kept at kGolden: once the scores are not
 // level, that says the goal was golden, and kGoldenKickoff that its kickoff is set up (in the game's memory: rollback and
@@ -32,7 +33,7 @@ namespace {
     constexpr int kTextLeft = -56, kTextTop = -32, kLetter = 16, kGoalPlace = 7;
 
     bool On() {
-        return FeatureOn("golden_goal");
+        return SoccerOnly();
     }
     bool Level() {
         return Ram16(kScoreZero) == Ram16(kScoreOne);
@@ -356,9 +357,6 @@ Drawn GoldenObject(M68K &c, uint32_t obj) {
 void RegisterGolden() {
     AddHook(HookAt(kInjuryTime), "InjuryTime", InjuryTime);
     AddHook(HookAt(kInjuryGoesOn), "InjuryLabel", InjuryLabel);
-    TheGame().features.push_back({"golden_goal", "Cheats", "Golden goal",
-                                  "Kick Stars: level at the end of the time, the match goes on till the next goal, which wins it "
-                                  "(injury time that never runs out, called GOLDEN GOAL). Not level, injury time is the game's."});
 }
 
 } // namespace cps2recomp::csclub
