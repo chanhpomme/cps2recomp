@@ -1,0 +1,276 @@
+# Warriors of Fate: progress
+
+## How it is made (2026-12-11)
+
+- **The ROM set** `wof` (World 921031, revision C, the parent set). No key file; the PAL dumps in the set are not read.
+  A merged set (MAME's, with `wofr1`, `wofu`, `wofj`, `wofa` and the bootlegs in folders of their own) is read too: the
+  World release's files are at its top.
+- **The board**: a CPS-1 with QSound (`board = cps1`), as Cadillacs and Dinosaurs'. Its CPS-B-21 is set up as MAME's
+  table of the chips has it for this game (QS1): layer control at 22, priority masks 24 26 28 2A, palette control 2C,
+  layer enable bits 10 08 04, no ID register. Its graphics PAL (TK263B) is Cadillacs and Dinosaurs' CD63B: two banks
+  of 0x8000 tiles, every kind of tile in each, so no `gfx_map`. The program is two ROMs of words (`tk2e_23c.8f`,
+  `tk2e_22c.7f`), the graphics two rows of four.
+- **The sound program** (`tk2_qa.5k`): its first 32 KB are enciphered (Kabuki); `machine/kabuki.cpp` works the key
+  out from the program's first instructions, as for Cadillacs and Dinosaurs. It is Capcom's QSound driver, the same
+  layout as Cadillacs and Dinosaurs': its table of songs at 0x8006, 0x15A of them.
+- **The video library** (docs/NATIVE_VIDEO.md): `video_writes` is every `move` or `clr` to a CPS-A register, or to the
+  CPS-B's layer control, priority masks or palette control, in the listing (36 instructions). A census of 12,000 frames
+  of made-up play (`CPS2RECOMP_VIDEO_CENSUS`) saw those and one more, 0075E2's write to 800140 at the start, which is
+  no video register. Without the list the picture drawn from the game's side is black. `--video check` over 4,000
+  frames: every palette upload, object list, line and picture the same from both sides.
+- **Translated code**: `make explore` with no cheats found 56,014 instructions; again with the cheats, 2 entries more:
+  round 1 is long, and made-up play is still in it after 40,000 frames. Made-up play from each of the 14 parts (Start
+  at stage, four seeds each, 40,000 frames) found 1,068 entries more: 61,054 instructions (33 left to the interpreter,
+  26 of them data a guess took for code). The sound program is all translated (2,204 instructions). The video_writes
+  were looked for again in the larger listing: the same 36.
+
+## What is known of the game (wof.h has the names)
+
+A5 is FF8000.
+
+- **Coins**: three chute records of 0x10 bytes at A5-1D12 (FF62EE; 006C62 walks them), credits at +9.
+- **Settings**: the settings memory is 0x80 bytes, read a byte at a time (0108E8) into A5-7F24 (FF00DC). Its first
+  eight bytes are a signature (0106E8 checks them against 010B02, and writes 010B02's defaults when they differ); the
+  rest of the 0x80 is filler from that table. 01070C copies bytes 8-10 into the variables the game plays by, and the
+  coin set-up (010756-0107D8) works the rest out from them. The test menu's System Configuration page (05E336) shows
+  them; its words are in tables of text from 05E6B6, and the page was seen with a new board's values:
+  - +08 coin mode (0 1 coin 1 credit ... 8 "2 coins start, 1 coin continue", 9 FREE PLAY; A5-1C4F)
+  - +09 continue (on; A5-1C4C), +0A demo sound (off; A5-1C4D), +0B monitor flip (off; A5-1C55), +0C sound (QSound)
+  - +0D play mode (0 three players with three chutes, 1 three with one, 2 two with one; A5-1C4E): the coin set-up
+    sets A5-1C46 (three players) and A5-1C44 (a chute each) from 0107EE's table
+  - +0E difficulty (0-7, 3 normal; A5-1C50), +0F number of players, lives on Start and on a continue (0-7, 1 "start 2
+    continue 2"; A5-1C48: 010804's table), +10 extend (0 none, 1 100,000, 2 300,000, 3 four scores; A5-1C57)
+  - Coin mode 9 has the coin set-up set the game's own free play (A5-1C5A, `st`) and clear a chute each.
+- **The game's step**, A5-1CDE (word; jump table at 00AD8E): 0 a game begins (00ADB6), 4 a stage's start (00AE90), 8
+  it is played (00AEC6), 0C a stage's end, 10 the ending, 14 a game over, 1C the clock run out.
+- **The stage**, A5-78 (byte, 0-0D): 00AE3A-00AE48 set it as a game begins (from a byte of the board's that is 0, and
+  the game takes it as it is when it is); 00B01C steps it on; past 0D, the ending. Started at each (`start_stage`) and
+  looked at: 0 round 1, 1 round 2, 2 the feast and the eating contest, 3 round 3, 4 its second half (the hall, the
+  assassins), 5 the scene after it and round 4, 6 round 5, 7 its second half (the villagers), 8 round 6, 9 the training
+  dummies, 0A round 7, 0B the Red Cliffs' fire and round 8, 0C round 9, 0D the last fight with Akkila-Orkhan. No byte
+  of memory that follows the round's number was found across the 14 starts: the banner seems to take it from the stage.
+- **The clock**: A5+1B2 seconds (byte, binary) and A5+1B3 a fraction below them, 4 taken from the word every frame
+  (011EF6) while the step is 8; A5+1B4 minutes. Shown when a player comes in. Infinite time keeps the fraction at FC.
+- **Players**: three records of 0xE0 from A5+3E1C (FFBE1C, FFBEFC, FFBFDC: 002112 starts them). +00 in play (1),
+  +20 the character, +22 the player's number, +82 health (word, 0x68 full: 05ACC4 as a life begins; below 0 as it is
+  lost). Lives are a byte each from A5-65 (FF7F9B; 003038 shows them less one by the name: 2 a new game's), scores BCD
+  longs from A5-74 (002FDA).
+- **The ranking** (the score ranking shown after a game over, from 00CA90): ten entries of eight bytes at A5-800
+  (FF7800: the score, a BCD long, then the name's letters and the character), a pointer to each place's entry before
+  them at A5-828 (ten longs), and the high score shown in play at A5-1C2C (raised at 000DF0 as a score passes it).
+  006BF4 makes them from 006C12 as the board starts: 100,000 down to 10,000. `score_table` keeps the three (CRC
+  78f21ce3, the same through 20,000 frames of attract mode). The attract show's "Character ranking" is not drawn from
+  it.
+- **The board's start** (006AA2): the version's screen and a wait of 0x78 frames (006B78), the warning (006B98) and a
+  wait of 0xB4 (006B9E), then the attract show's task (006BC6). Straight to the title leaves out the two waits.
+
+## What the sources add (src/)
+
+- **Free play**: the game's own (A5-1C5A set, a chute each cleared) every frame; off, the game's own put back from the
+  coin mode. `board_free_play` (game.cfg) makes the menu's Free play the settings memory's coin mode 9, so the test menu
+  shows it and the two stay one.
+- **Straight to the title**: the board's start runs unseen (`SetFastForward`) from its first frame to the attract
+  show's start (a hook at 006BC6), as online play expects: `Port::OnlineSkipIntro` steps the board while it is on,
+  and the match begins at the title. Hooks on the two waits (006B78, 006B9E) go on past them, so the title fades in at
+  frame 120 where it was at 500. (Skipping the waits alone, the match began at frame 1, and its replay without the
+  network came apart from it at frame 89.)
+- **Start at stage**: a hook at 00AE50, as the stage has been set, puts the choice in.
+- **Cheats**: health back to 0x68, lives to 2 and the clock's fraction held, every frame while the step is 8.
+- **The Board page**: the choices are put in the variables before the coin set-up (a hook at 010756) and every frame
+  but while the test switch is held; a game's start (00ADB6) runs the coin set-up again when any is chosen, as The
+  Punisher's do.
+- **Music**: the pieces heard in attract mode with its sound and from the start of each part of the game.
+- **The menu's modes** (beat/beat.h; modes.cpp, viewer.cpp). While one is on, free play, the cheats, Start at stage and
+  straight to the title are left out (ChoicesLeftOut), and the Board page puts the demo sound on in attract mode and
+  continue off in score attack.
+  - *Attract mode*: the show is a task (009E6C) going round a loop (009EC8): a frame's wait, the story (00A1AA), then
+    three times the title (009F1A), a demonstration (00A058: the game's own task, 00AD64, with no credit; A5-1C5E counts
+    them and picks the round), the score ranking (00A13A), the character ranking (00A5B4) and the profiles (00A60C).
+    A part not wanted returns as it is called; the loop's wait keeps the show from going round with no frame passing.
+  - *Score attack*: a credit in player 1's chute (FF62F7); a game is on while A5-1C56 is set (006ECE as a credit's game
+    starts, cleared at its game over, 00B9F0: the demonstrations never set it); the score is player 1's BCD long.
+  - *Stage viewer*: a game begun unseen at the part (the stage byte, as Start at stage puts it), the camera the viewer's
+    once it is played. Each scroll screen has a record of 0x200 bytes from A5-578 (the near screen's, then the far
+    screen's at A5-478): +04 across, +08 up and down, +70 and +72 where it was, +9A and +9C the most and least across.
+    Every frame 0186AC keeps where it was, moves it after the players three pixels at most (01882C across, 018728 up
+    and down), and draws what it crossed: a column at 01890E (right) or 018974 (left), a row at 0189D2 (down) or 018A30
+    (up). While viewing, a hook there gives the near screen the viewer's place instead, a step a frame, and goes on to
+    the drawing; the far screen is moved by each part's script after it, at its own rate. (Putting the camera's place in
+    from outside, the routine pulled it back to the players each frame and drew half the columns.) Each part's way is
+    where the camera went in made-up play from its start (30,000 frames, the cheats on; 80,000 for rounds 7 to 9),
+    looked at along its length.
+  - *Other places*: round 7 goes on to a second and a third ship (the same layout further across, another set of
+    tiles), the hold (by the block's set, +6C, the far screen another layout) and up out of it; round 8 from its bridge
+    (y 528) to the ground (y 0, 0-848) and on (1280-1485); round 9 from its first place (y 512) to the forest (y 208,
+    other blocks and tiles, to 3968, the camera up and down along it). The game jumps the camera there with another
+    set of tiles (+84, +A4, +6C; the far screen's +80, +84), layer control and priority masks (A5-1C68 to A5-1C62) and
+    the scroll screens' palettes (A5-57, from the tables at AAD5A and AFD92). Each is a stage of the viewer's own: the
+    part begun as for its first place, then those set as the game had them on arriving (from the made-up play), the
+    far screen's +9E and +A0 (it follows the near one by how far it went since, 018F96: else the jump pulled it off),
+    the near screen drawn whole by 018BD2 (as a part starts), the far one by 01937E on the next frame, and the palettes
+    by 0078B8 on the next (at full brightness). Without the layers the near screen was left out; without the
+    palettes it was the first place's colours.
+  - *The bonus rounds* are one screen each, at step 18 (the eating contest) and 20 (the training; 24 in a game of one,
+    the viewer's), each with its own clock (the eating contest's in its record, 05B240: +2A seconds in BCD, +2B frames).
+    While one is viewed the game's tasks are held: each that wakes from its wait (0866: registers kept, trap 3 asleep
+    for d0's frames) goes back to sleep for a frame (00086C sent to 00086A), so nothing goes on and nothing ends, and the
+    interrupts draw the screen and play the music. (The step's own routine waits in its own loop, so holding the step's
+    dispatch, 00AD84, did nothing.) A one-place way gives the viewer's place as -1, so "arrived" is the viewer's own
+    count of frames at the part.
+  - *The last fight* is played at step 8, with its own clock at A5+1DE (seconds, binary), held at 60.
+  - *Model viewer* (viewer.cpp): the five by their numbers (a player's +20: Portor, Kassar, Subutai, Kadan, Abaka, as
+    the panel names them), in colours 1 to 5 (the number and one: from the object list of two games of three). The
+    viewer's game is begun as the stage viewer's, with its character put at the select's cursor (+20, which 017E04
+    sets up) until Attack takes it. A frame (00247C): a long, its picture (the six bytes before it to +6C); a long for
+    +30, the move's (what it does on the frame; its top bit has 0024BE call the move's +64); a word, its time, whose top
+    bit says a long follows, the next frame. Time 7FFF holds the frame for good; a +30 whose top bit is set ends the
+    animation for the viewer; a picture starts with its kind, 4 to 24, and a time is under 0x100, which tells the
+    end of an animation from what follows it. The animations: list A, the character's table (0025C8: the longs at
+    0025DC by number, 17 of them, ten before where it points); list B, the rest: those made-up play started (every
+    part, 20,000 frames, three seeds; a hook at 00247C on the players), and those the program points at from outside
+    the animations (a long anywhere that is a frame nearest the character's known ones, not partway through one), 32
+    to 41 each. Left out, those from 07F000 on: their pictures carry colours of their own (a move's effect played on
+    the player's record), and the character was not drawn. A frame is put in as 00247C would, its time 7FFF and
+    +30 left 0 (the move's data made the players' code go wrong), and the player kept standing on the ground (+28
+    02000000, +0C 0): a jump's frames had the player's routine take it up, land, and a frame put on the landing's state
+    crashed the game.
+- **Widescreen** (widescreen.cpp): 64 columns more on each side while a round is played (step 8: the attract show's
+  demonstrations and the rounds' dialogue too, not the bonus rounds' tallies). The players, the enemies and the camera
+  keep the board's bounds.
+  - *Objects*: an actor is kept from 40 columns left of the screen to 40 right of it (001178), but the object writer
+    (05D896 on) drops each 16-pixel piece past the board's last column, 1C0, or left of the raster's first (an unsigned
+    compare). The game still drops them: hooks on its eight `bhi`s (05D89A ... 05DB08) keep the pieces that fall in the
+    picture on the side, each with the place in the list it would have had (its A4), for each of the game's two lists
+    (900000 and 904000, the one not shown begun at 05D102), and the list the picture is made from has them put in at
+    those places when the board takes it (Video's objectsTaken; the list told by its first entries). Letting the game
+    write them, as at first, changed its video memory and its time: a match's record, replayed with widescreen where
+    the match had none, came apart from frame 841 (`check_online.sh`), and the game's state differed with widescreen
+    on and off. Now its state is the same either way (hashes without the picture, 6,000 frames, with three and with
+    four), and the pieces kept are in the save state (frames put back show the lists as they were).
+    The characters' writer (05D950 on) draws blocks of pieces and has its own tests, a block from 1C0 on (05D976,
+    05D9FE) or one whose right end is left of 30 (05D998, 05DA06): hooked the same way, each piece kept as the writer
+    would have made it (its y below d4, the character's colour, flipped when facing left). A piece is in the picture by its
+    column less the shift (the picture moves the objects left by it: Video::DrawObjectsCps1); taken the other way, the
+    tests let nothing through where the picture was shifted (round 2's left end: an enemy's arm cut off).
+  - *The near scroll screen* (16-pixel tiles): its record's painter (018CB2) paints a column 200 ahead of the camera
+    going right and only 20 behind going left, so a round played from right to left (round 6) has columns in its left
+    side that the map kept from long before. The added columns' tiles are taken from the stage's layout as the painter
+    takes them: the record's +80, a table of blocks 256 pixels square (a word for each, by x bits 8-12 and ~y bits 8-9);
+    +A4, the blocks, each 8 by 8 cells of 32 pixels (a word for each); +84, the tiles' set, four tiles a cell, or (with
+    +6C) the set by the block's number (018DAC); and A5-1C6D bit 5, the game's own change of every tile (018E4A).
+    Checked: the board's own columns' tiles, so taken, are the map's, every one.
+  - *Ends*: left of a part's start (its camera begins at 0, 00B308) there is no layout; past a round's end both
+    screens are blank (4800 and 1C00); and outside where the game is played the layout has a filler, two tiles one above
+    the other all the way down (left of round 7's ship's first room, 1152-1279; past rounds 1's and 6's ends). There the
+    picture is moved over by the columns missing, as Captain Commando's is. (The camera's +9A and +9C, its most and
+    least, are the fights' locks, not the stage's ends.)
+  - The far screen (32-pixel tiles, its record at A5-478) is the map's; nothing wrong was seen on it.
+- **Side art** (game.cfg): the title, the story's map and illustration (its text, on scroll 1, left out), the character
+  ranking's five (its objects only, without the CAPCOM logo on scroll 1) and Portor on his horse, made by
+  `--make-side-art` and looked at.
+
+What the sources keep from one frame to the next is in the save state (the modes', and the viewer's way to its part and
+the place it asks for); the rest is worked out each frame from the game's memory.
+
+## Four players
+
+The Board page's Players has "Four, one chute" and "Four, a chute each" (four*.cpp):
+
+- The fourth's place in memory: its record and what it has for a game in the first three entries of the last pool of
+  objects (FFF03C, kept out of the pool while four play is on), what outlives a game in FFFF3C-FFFFFF (four.h).
+- Its controls, Start, coin chute and players' task (it joins at the title as the three do; the masks of who plays
+  have its bit 3, given to the game as three bits wherever it takes one whole for a table's index).
+- The opening's character select (four_select.cpp): its cursor (palette 92, a "4P" of its own: four_label.cpp adds the
+  "4" tile), its choosing, joining during the select, the time running out.
+- In a round: started (001D68), placed (four places with four), run each frame with its controls (019BA6), its health
+  carried to the next round; the count of players in play kept to three (the stage's script and the enemies' tables).
+- Its own entries of the tables of three by the place (four_tables.cpp): its panel's ring, score, lives, next life.
+- The panels (four_panel.cpp): four of 12 columns along the top where the board has three of 16, each bar 10 tiles,
+  the words of a panel (ready, continue, game over, the join screen's name and count) fitted to its 12 columns.
+- The enemies (four_enemies.cpp): their targets (turn counters, the nearest, at random, by table, who hit them), what
+  is in front and ahead, their attack loops; the rounds' ends, the scenes' walks and the checks of the three by name
+  (four_rounds.cpp, four_scenes.cpp, four_checks.cpp).
+- The round's tally (four_tally.cpp, 01691A on): each player's column its record's +D6, the four panels' with four;
+  the loops of the three go on to the fourth, which is given the round's bonus and time; the tally's words fitted to
+  12 columns, its numbers (six big digits) at a column's left.
+- The eating contest (four_contest.cpp, 05A934 on): four seats under the panels (x 30, 90, F0, 150), the fourth's run,
+  started and fed by its controls, the computer at a seat nobody plays; the judge, counts and results in four columns.
+- The training dummies' round (four_versus.cpp): the fourth among those standing (A5+202), one left of four ends it,
+  the fourth can win (A5+204) or stand at time up.
+- The ending's line-up (00BD5E): four places when the fourth is among those lined up. The character ranking counts the
+  fourth's pick as the others' (A5-1C98, 018182 and 00C1C6).
+- The score ranking at a game over (four_rounds.cpp, 00C616 on): the fourth's own score put in (00C6E0 gives any place
+  past the second the third's), its initials typed with its own controls in its panel, its entry marked 80 while it
+  types (+7: the place plus one for the three, the character times 4 once typed, so a 4 would be Kassar's) and its own
+  task moved on when a better score pushes its entry down (00C666). Checked with a game over that put the fourth's
+  95,600 second, its initials and Kadan's picture with it.
+- Its panel's words: the nine enemy and thing names longer than 10 letters shortened (AKKILA O., TEMUJIN K.,
+  KUBLAI D., SAMURAI S., KIKUICHI, KUSANAGI, RITEN YARI, IRONHAMMER, PEKINGDUCK), the rest of the line cleared; words
+  in the middle of their panel; CONTINUE (a picture of 16 columns) and any big word wider than 12 in small letters.
+
+Not done: the fourth's in-round "4P" mark takes palette 12 as each stage loads it (its colour varies by stage). Online
+play stays a match of two (port/netplay.cpp's MatchPlayers: only the tag-team fighters ask for more), so four play is
+for one machine.
+
+Checked: `tools/check.sh` (translated code against the interpreter, and two runs alike) with four in both choices and
+with three: 8,000 frames from round 1; 5,000 through the eating contest; 9,600 to round 4's tally; 4,000 of the
+training dummies; 12,000 through the last fight and the ending; and three players over the same rounds.
+`tools/check_rollback.sh` with four (board_player_mode=4: 12,000 frames, 3,801 rollbacks, the same in all three
+ways; 8,000 frames again after the widescreen change below). `tools/check_online.sh` (two machines, 3,000 frames;
+4,800 with both machines in widescreen): the machines and the record's replay the same. Four with widescreen:
+`check.sh` 8,000 frames from round 1 and 9,600 to round 4's tally, `check_online.sh` (board_player_mode=4, both
+machines in widescreen, 4,000 frames), the game's state the same with widescreen on and off (6,000 frames); the panels
+stay in the middle 384 columns, and the bonus rounds and scenes stay 4:3 as with three. Pictures of each along the
+way.
+
+## What was checked
+
+- The modes, started as the menu does (`--keys 60:cattract_start`, `cscore_start`, `cviewer_start`): each attract mode
+  choice's shows over 8,000 frames; score attack with one made-up player to its game over (free play, the cheats and
+  continue out of the way, the best score, 67,350, kept in score_attack.txt, and the board's own game after it); the
+  stage viewer on each part, medium and fast, pictures along each way. `tools/check.sh` with the stage viewer (round 4)
+  and with score attack running, besides the plain one.
+
+- `tools/check.sh` (what `make GAME=wof check` runs): translated code against the interpreter, and two runs alike, over
+  12,000 frames from the board's start, and from round 5 and round 7 with free play, straight to the title and the
+  cheats. (`make GAME=wof check` itself stops at check-common on this branch, whose recomp-common/ differs from its
+  recorded copy.)
+- `--video check` over 6,000 frames of made-up play: every palette upload, object list, line and picture the same from
+  the game's side and the board's.
+- `tools/check_rollback.sh` (`make GAME=wof check-rollback`): the same over 12,000 frames (2,718 rollbacks), three ways;
+  again with a stage to start at and the Board page's choices (FEATURES=start_stage=6,board_lives=3,...).
+- `tools/check_online.sh` (`make GAME=wof check-online`): host and join the same over 2,998 frames, and the match
+  replayed without the network the same (compared by hand: the script's `diff <(...)` cannot read its pipes under
+  MSYS2's sh started from PowerShell, so it says FAILED with no frame).
+
+- Made-up play from each of the 14 parts (Start at stage, with free play and straight to the title), each seen at its
+  start.
+- The model viewer: Play all for each of the five over 40,000 frames (every animation, round and round); each
+  animation of both lists by itself (choices 1-17 and 129 on: a list has 128), each picture looked at;
+  `tools/check.sh` with it (Kassar and Portor, Play all, 8,000).
+- The stage viewer's 21 stages, each started as the menu does (`--keys 60:cviewer_start`, fast), pictures along each
+  way looked at; the bonus rounds held for 8,000 frames. The places it jumps to: the near screen's map the same as the
+  layout in the board's columns (266 tiles), and the far screen's map the same as the game's own there. `tools/check.sh`
+  with the viewer at round 8's second place and at the eating contest (6,000 frames each); and without it, from round 7
+  (12,000), and `check_rollback.sh` (6,000), since the hook on the tasks' wait (00086C) is on every frame's way.
+- Widescreen: made-up play from each of the 14 parts with it on, a picture every 1,500 frames to frame 15,000 (126),
+  each looked at, and none with a run of 40 black pixels down any of its added columns; round 1 to its right end; the
+  stage's layout taken as the painter takes it the same as the map in the board's own columns (266 tiles); work RAM
+  the same with it on and off after 20,000 frames; `--video check` over 6,000 frames of round 6 with it on;
+  `tools/check.sh` (20,000 frames from round 6), `check_rollback.sh` (FEATURES=widescreen, 12,000 frames) and
+  `check_online.sh` (HOST_FEATURES and JOIN_FEATURES widescreen, 5,998 frames, its replay too), all the same.
+- Free play with no coin; the settings memory's coin mode set to 9 with it and back to 0 without; the test menu's
+  System Configuration page with it (FREE PLAY, and the rest as a new board has them).
+- Infinite health, lives and time with player 1 standing among the enemies of round 1: health at 0x68, lives at 2
+  through three deaths, the clock at 3:00.
+- The ranking kept (Keep the ranking): one made-up player with free play and no continue, from a new board, to its
+  game over: 65,900 went into the ranking, fifth on the game's Score ranking screen, and scores.bin was written. The
+  board started again from that saves folder had the same table at frame 300 and at 9,000.
+- The Board page: lives "3, continue 3" gave three lives each, "Two, one chute" two players, difficulty 7 the
+  variable 7.
+
+## Next
+
+- Play it through to the ending, with three players.
+- Widescreen: the players kept to the board's bounds, as in Captain Commando; walking into the added columns would need
+  The Punisher's way (the players' bounds and the enemies' own).
