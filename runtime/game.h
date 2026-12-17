@@ -67,6 +67,9 @@ enum : unsigned {
     // Off on both machines in online play, whatever page it is on (port/netplay.cpp: Shared), and so in the match's
     // record and its replay: a help the board never had that would make the match unfair (Puzzle Fighter's up drop)
     kFeatureNotOnline = 2048,
+    // A choice shown as a slider, in the menu and on the launcher (recomp-common/settings.h's kFeatureSlider, the same
+    // bit): the first choice (the usual one) at its right end, the last at its left (Volume: 100% down to 0%)
+    kFeatureSlider = 1u << 21,
 };
 
 // The category of a game's Advanced options: rare, narrow ones (a fix for one game's own board fault, say), set once on

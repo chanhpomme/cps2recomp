@@ -1242,6 +1242,13 @@ void RegisterPortFeatures() {
                                   "board's own amplifier took some of it away). Soft takes off the harshest of it; Softer, "
                                   "more, for a warmer sound. Off: the sound as the chip makes it.",
                                   0, {"Off", "Soft", "Softer"}});
+    // (volume: the frontend's gain on the sound and the soundtrack, frontend_sdl.cpp; each player's own online)
+    static const char *const kVolumes[] = {"100%", "95%", "90%", "85%", "80%", "75%", "70%", "65%", "60%", "55%", "50%",
+                                           "45%",  "40%", "35%", "30%", "25%", "20%", "15%", "10%", "5%",  "0%"};
+    TheGame().features.push_back({"volume", "Sound", "Volume",
+                                  "How loud the game is: its sound and the custom soundtrack, 100% as the board has it. "
+                                  "Mute (the menu's first page) silences it whatever this says.",
+                                  kFeatureSlider, {std::begin(kVolumes), std::end(kVolumes)}});
     // (custom_soundtrack: soundtrack.h; for a game whose sources say where its sound program's songs are)
     if (TheGame().songCount) {
         TheGame().features.push_back({"custom_soundtrack", "Sound", "Custom soundtrack",

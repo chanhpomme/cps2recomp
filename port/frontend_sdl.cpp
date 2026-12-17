@@ -586,7 +586,7 @@ int RunWindowed(Port &port) {
     SDL_AudioStream *audio = nullptr;
     SoundFilter soundFilter; // (the menu's Sound filter: sound_filter.h)
     port.menu.muted = port.opt.mute;
-    bool silent = false;
+    float gain = 1.0f; // (the sound's loudness now: the menu's Volume, nothing while muted)
     {
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, QSound::kSampleRate};
         audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
@@ -606,7 +606,7 @@ int RunWindowed(Port &port) {
     SDL_AudioStream *music = nullptr;
     SDL_AudioSpec musicSpec{SDL_AUDIO_F32, 2, 0};
     std::vector<float> musicMade;
-    bool musicSilent = false;
+    float musicGain = 1.0f;
 
     GamepadSlots controllers;
     OnlinePadQueue onlinePads;
@@ -1688,9 +1688,24 @@ int RunWindowed(Port &port) {
         }
         port.ReplayMake(); // (the instant replay being made, if it is: a few of its frames beside the game's)
 
-        if (audio && silent != (port.menu.muted || audioLog)) {
-            silent = port.menu.muted || audioLog;
-            SDL_SetAudioStreamGain(audio, silent ? 0.0f : 1.0f);
+        // (Volume: its choices 100% down to 0% in fives, heard as a music player's slider is: even steps of loudness, not of
+        // amplitude. The slider is linear in decibels over 50 dB (the ear hears loudness logarithmically; 50 dB is
+        // Discord's tested range, the same idea as Dr Lex's "Programming volume controls"): 100% the board's own level,
+        // 50% 25 dB down, each 5% step 2.5 dB. Over the last tenth the gain also fades in a line to true silence at 0%,
+        // which a curve in decibels never reaches.)
+        const auto perceived = [](int percent) {
+            const float x = std::clamp(percent, 0, 100) / 100.0f;
+            if (x <= 0.0f) {
+                return 0.0f;
+            }
+            constexpr float kRangeDb = 50.0f;
+            const float gain = std::pow(10.0f, (x - 1.0f) * kRangeDb / 20.0f);
+            return x < 0.1f ? gain * (x / 0.1f) : gain;
+        };
+        const float wantedGain = port.menu.muted || audioLog ? 0.0f : perceived(100 - 5 * FeatureValue("volume"));
+        if (audio && gain != wantedGain) {
+            gain = wantedGain;
+            SDL_SetAudioStreamGain(audio, gain);
         }
         std::vector<int16_t> &made = port.machine->audio;
         if (audio && ran && !made.empty()) {
@@ -1747,9 +1762,9 @@ int RunWindowed(Port &port) {
                 }
             }
             if (music && !musicMade.empty()) {
-                if (musicSilent != (port.menu.muted || audioLog)) {
-                    musicSilent = port.menu.muted || audioLog;
-                    SDL_SetAudioStreamGain(music, musicSilent ? 0.0f : 1.0f);
+                if (musicGain != wantedGain) {
+                    musicGain = wantedGain;
+                    SDL_SetAudioStreamGain(music, musicGain);
                 }
                 double waiting = SDL_GetAudioStreamQueued(music) / (8.0 * musicSpec.freq) / pace;
                 if (waiting > kAudioMost) {
