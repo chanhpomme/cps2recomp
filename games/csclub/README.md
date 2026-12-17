@@ -20,9 +20,38 @@ from a board you own. This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom.
 
-![Kick Stars' title (Sports: Kick Stars)](../../docs/screenshots/csclub/title.png)
+![Capcom Sports Club's title: all three sports, as the board has them](../../docs/screenshots/csclub/title-all.png)
+
+![The same title in widescreen](../../docs/screenshots/csclub/title-all-widescreen.png)
+
+## Three games in one
+
+The board's three sports, each also a game of its own (Sports, on the Game page), with its own title, attract mode
+and mode select.
+
+### Kick Stars (soccer)
+
+![Kick Stars' title](../../docs/screenshots/csclub/title.png)
 
 ![A match: Germany against Brazil, player 1 and player 2 on their markers](../../docs/screenshots/csclub/match.png)
+
+![The same match in widescreen](../../docs/screenshots/csclub/widescreen.png)
+
+### Smash Stars (tennis)
+
+![Smash Stars' title](../../docs/screenshots/csclub/title-tennis.png)
+
+![A tennis match](../../docs/screenshots/csclub/tennis.png)
+
+![The same match in widescreen](../../docs/screenshots/csclub/tennis-widescreen.png)
+
+### Dunk Stars (basketball)
+
+![Dunk Stars' title](../../docs/screenshots/csclub/title-basketball.png)
+
+![A basketball match](../../docs/screenshots/csclub/basketball.png)
+
+![A basketball match in widescreen](../../docs/screenshots/csclub/basketball-widescreen-play.png)
 
 ## What it is
 
@@ -30,6 +59,8 @@ The game's 68000 program is translated ahead of time into C++ and compiled into 
 program. What the program expects of the board is code written for this project, not an emulator: the CPS-2's video,
 its inputs, its settings memory and QSound.
 
+- **Free play** (Game page, on in Enhanced): Start without a coin (the board's own free play, FREE PLAY on the
+  title).
 - **Sports** (Game page): All three (the default, as the board has them), or one of them alone, as a game of its own:
   **Kick Stars** (soccer), **Smash Stars** (tennis) or **Dunk Stars** (basketball). Each has its name on the boot
   screen, its own title (its logo on its sport's background, its name said on the menu), an attract mode of that sport
@@ -70,9 +101,7 @@ its inputs, its settings memory and QSound.
 - Your ROM set is only ever read. Settings, save states and the board's settings memory go in your own user folder,
   or beside the launcher in [portable mode](../../docs/LAUNCHER.md#portable-mode).
 
-![Kick Stars' team select: the game's eight teams and seven more](../../docs/screenshots/csclub/team-select.png)
-
-![The same match in widescreen](../../docs/screenshots/csclub/widescreen.png)
+![Kick Stars' team select with Extra teams: 16 teams, STAR chosen](../../docs/screenshots/csclub/team-select.png)
 
 ![Soccer co-op: player 1 and player 2 (yellow) on Germany against the computer's Brazil](../../docs/screenshots/csclub/coop.png)
 
@@ -116,6 +145,5 @@ nothing from the game, ever).
 ## License and credits
 
 GPL-3.0-only (see [LICENSE](../../LICENSE)); [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) lists what comes
-from other projects. The port of Capcom Sports Club is Chanh Allaux's. The repository holds no game data and no key:
-the names header's addresses are numbers, and the teams, flags and letters the port adds are made by its code as the
-game's graphics load.
+from other projects. The repository holds no game data and no key: the names header's addresses are numbers, and the
+teams, flags and letters the port adds are made by its code as the game's graphics load.

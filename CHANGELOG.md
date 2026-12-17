@@ -2,18 +2,27 @@
 
 ## Unreleased
 
-- **Capcom Sports Club** (`games/csclub`, set `csclub`, Europe 971017; early), Chanh Allaux's port: Capcom's 1997
+- **Capcom Sports Club** (`games/csclub`, set `csclub`, Europe 971017; early): Capcom's 1997
   soccer, basketball and tennis on the CPS-2. **Sports** (Game page): all three, or one alone as a game of its own,
   Kick Stars, Smash Stars or Dunk Stars, each with its name on the boot screen, its own title and attract mode, and Start
   straight to its mode select. **Soccer co-op** (2P VS CPU: both players on one team against the computer, the fourth
   button switching teammates, passes aimed at the other player, the cursor reading CO-OP) and **soccer golden goal**
   (injury time 10 seconds at least, then the next goal wins and ends the match; in 1P, 2P VS and co-op), on in
-  Enhanced; **Extra teams**: every sport's secret team from the start, and soccer's 16 teams (the other regions'
+  Enhanced, as is **Free play**; **Extra teams**: every sport's secret team from the start, and soccer's 16 teams (the other regions'
   Korea, Taiwan, USA, Australia and Singapore, and the UK and China). Kick Stars' markers point the way each player
   scores. Widescreen (16:9, menus and matches), and cheats: Infinite time, Idle CPU team, Big heads, Giant
   ball, the developers' Debug radar and Debug menu. Widescreen covers the screens' wipes, soccer's far city, basketball's
   courts, dunks, three-pointers and flashes, and the intro's spotlights; near a stage's end the picture moves over
   rather than show past it, and the score, GOAL! and the other announcements stay where the game puts them.
+- **Controls in the in-game menu**: a Controls tab with a section for each player and a row for each of the game's
+  actions, its key and gamepad button. Choose a row, then press the new key or button (or trigger): Esc leaves it as it
+  was, Backspace takes its key away, and Usual layout puts the player's back. The launcher's Controllers page's rules
+  hold (a gamepad input another of the player's actions had is swapped with it; a key is one player's only), and each
+  change is written to settings.ini and played with at once (`port/controls.h`). By Chanh Allaux.
+- **Armored Warriors: Free play is on in Enhanced**, as in the other games; Pure still starts with none.
+- **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
+  curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
+  its own, and Default puts a row back to the shader's value.
 - **The Punisher in widescreen, played through**: the 16:9 picture holds together from the first street to the ending. The
   view keeps to each room and fight (no more seeing past a door or into the next train car), moves
   with the scroll the board draws, and keeps still when a fight locks the camera; enemies come in from past the wide
@@ -94,6 +103,11 @@
 - **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
   forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
   which such a window refuses at any size but its own.
+- **Older patch releases still play**: a set made with an earlier kit of a strygo patch (arcadepatches.com) keeps working
+  when a new release comes out, beside the new one: Street Fighter Alpha 2 EX rc5 and rc6, Alpha EX rc4 and rc5, Alpha 2
+  Gold rc9 and rc10, Super Street Fighter II EX rc15 and rc16, Alpha 3 MAX rc1 and rc2, and the release before the
+  latest of each Vampire Savior, Vampire Hunter 2 and Vampire Savior 2 Arrange and English set. The kits' pages offer
+  only the newest, so a set made before an update could otherwise no longer be played.
 
 ## 2.6.0
 

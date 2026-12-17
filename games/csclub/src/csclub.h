@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Chanh Allaux
+// Copyright (C) 2026 cps2recomp contributors. Part of cps2recomp.
 //
 // Capcom Sports Club (csclub, Europe 971017): what the port knows of the game's memory and code. Every address here
 // was found in this set's program (games/csclub/PROGRESS.md says how, and has the rest of the map).
@@ -125,6 +125,11 @@ constexpr uint16_t kTitleLogoSound = 0xEB;
 // tables 006408 and 006410, 40/60 being Capcom Sports Club's own); 42 the mode select's. Credits (byte); FF8C21 counts
 // coins
 constexpr uint32_t kCredits = 0xFF8AE9;
+// Free play: FF8BDA set, Start needs no credit (001DE0) and the title waits for none (001CD8). The game sets it from its
+// settings record (FF025E, the settings memory's copy: 02766E) as it loads it (02774C): the coin mode, +0x20 less its
+// bit 0, 0x24 free play
+constexpr uint32_t kFreePlay = 0xFF8BDA, kSettingsRecord = 0xFF025E, kSettingCoinMode = 0x20;
+constexpr uint8_t kCoinModeFreePlay = 0x24;
 
 // --- ROM: frame records (header word count, word writer, ..., then the pieces: tile, attributes) ---
 
