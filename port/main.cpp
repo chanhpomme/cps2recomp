@@ -1490,6 +1490,16 @@ bool Port::Init(std::string &error) {
             return false;
         }
     }
+    if (!opt.objectLog.empty()) {
+        machine->objectLog = OpenFile(opt.objectLog, L"wb", "wb");
+        if (!machine->objectLog) {
+            error = "cannot write " + opt.objectLog;
+            return false;
+        }
+    }
+    if (opt.layerMask >= 0) {
+        machine->video.layerMask = static_cast<unsigned>(opt.layerMask);
+    }
     SetRam(machine->ram.data(), machine->videoRam.data());
     SetProgram(roms.program.data(), static_cast<uint32_t>(roms.program.size()));
     SetProgramOpcodes(roms.opcodes.data());
@@ -6718,6 +6728,9 @@ void Usage() {
             "  --ram-log FILE         write work RAM (64 KB) at the start of every vertical blank, one after another\n"
             "                         (docs/ARCADE_ACCURACY.md: as the reference harness logs the board's; without\n"
             "                         run-ahead or online play, whose frames run again would be written too)\n"
+            "  --object-log FILE      write the object list the board takes at every vertical blank, and the object\n"
+            "                         registers (Machine::objectLog: 8,204 bytes a frame)\n"
+            "  --layer-mask HEX       draw only these layers (bit 0 the objects, bits 1-3 scroll screens 1-3)\n"
             "  --cpu-clock MHZ        a CPS-1's 68000 at 10 or 12 MHz in place of game.cfg's (to compare with a model\n"
             "                         of the board at that clock)\n"
             "  --check-rewrites       run every rewritten routine and its original, and report differences\n"
@@ -6737,6 +6750,7 @@ void Usage() {
             "  --record-video F.mp4   record the whole run as a video (the Video page's size), headless or not; with\n"
             "                         --movie, a movie's play as a video\n"
             "  --dump-program FILE    write the deciphered 68000 program and stop\n"
+            "  --dump-graphics FILE   write the decoded graphics (and the extra set's, FILE.extra) and stop\n"
             "  --make-side-art DIR    (Side art) the run through game.cfg's side art moments, headless: their pictures\n"
             "                         written to DIR, and side-art.txt; --side-art-run N: only that run's (side_art.h)\n"
             "  --art-scan DIR         (developer) the run unseen from the power on (--frames N, 4000 by default; the attract show,\n"
@@ -6992,6 +7006,10 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             o.dumpRam.push_back(next());
         } else if (a == "--ram-log") {
             o.ramLog = next();
+        } else if (a == "--object-log") {
+            o.objectLog = next();
+        } else if (a == "--layer-mask") {
+            o.layerMask = static_cast<int>(strtol(next(), nullptr, 16));
         } else if (a == "--cpu-clock") {
             o.cpuClock = atoi(next());
             if (o.cpuClock != 10 && o.cpuClock != 12) {
@@ -7015,6 +7033,8 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             o.exportVideo = o.headless = o.unthrottled = true;
         } else if (a == "--dump-program") {
             o.dumpProgram = next();
+        } else if (a == "--dump-graphics") {
+            o.dumpGraphics = next();
         } else {
             Usage();
             return false;
@@ -7322,6 +7342,24 @@ int main(int argc, char **argv) {
     if (!p.Init(error)) {
         SayFailed(p.opt, argc == 1 ? error + "\n\nStart the game with its launcher (" GAME_ID "-launcher), which passes it your ROM set." : error);
         return 1;
+    }
+    if (!p.opt.dumpGraphics.empty()) {
+        // (the tiles as the board draws them, 128 bytes each: for tools that draw objects from a list)
+        const auto write = [](const std::string &path, const std::vector<uint8_t> &bytes) {
+            FILE *f = fopen(path.c_str(), "wb");
+            if (!f) {
+                fprintf(stderr, "cannot write %s\n", path.c_str());
+                return false;
+            }
+            fwrite(bytes.data(), 1, bytes.size(), f);
+            fclose(f);
+            return true;
+        };
+        if (!write(p.opt.dumpGraphics, p.roms.graphics) ||
+            (!p.extraRoms.graphics.empty() && !write(p.opt.dumpGraphics + ".extra", p.extraRoms.graphics))) {
+            return 1;
+        }
+        return 0;
     }
     if (!p.opt.dumpProgram.empty()) {
         FILE *f = fopen(p.opt.dumpProgram.c_str(), "wb");

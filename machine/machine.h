@@ -71,6 +71,10 @@ public:
     // A second program, of another set (a game's game.cfg names it: extra_set), seen by the 68000 at `base` on: for
     // a game that runs code and reads tables of another made from the same program (the CPS-2 board leaves
     // A00000-EFFFFF unused). As data and as program (deciphered) both; reads only.
+    // ... that set, for a game's own sources that read its tables directly (none: the game has no extra set)
+    const RomSet *ExtraSet() const {
+        return m_extra;
+    }
     void SetExtraProgram(const RomSet *extra, uint32_t base) {
         m_extra = extra;
         m_extraBase = base;
@@ -162,6 +166,9 @@ public:
     }
     uint64_t dmaCounted = 0; // (CPS2RECOMP_BUS_LOG: the DMA's clocks since the last frame)
     std::FILE *ramLog = nullptr; // (--ram-log) work RAM written at the start of every vertical blank
+    // (--object-log) at every vertical blank the object list the board has just taken (Video::LatchedObjects, 1024
+    // entries of four words, in the host's order) and the six object registers: 8,204 bytes a frame
+    std::FILE *objectLog = nullptr;
     // The game's music from the player's files (machine/soundtrack.h): sees the game's sound requests
     Soundtrack soundtrack;
     // A request left for the sound side as the game leaves one (sixteen bytes, the last written last), not seen by

@@ -66,6 +66,7 @@ regions: they run on the same program, and play as the board plays in that regio
 | Game | Made from | Also plays |
 | --- | --- | --- |
 | [Muscle Bomber Duo](../games/mbombrd/README.md) | `mbombrd` (World 931206) | – |
+| [Muscle Bomber Duo x Ring of Destruction](../games/mbombrd_rod/README.md) | `mbombrd` (World 931206), with `ringdest` | – |
 | [Ring of Destruction](../games/ringdest/README.md) | `ringdest` (Europe 940902) | `ringdesth` (Hispanic 940902), `ringdestb` (Brazil 940902) |
 | [Saturday Night Slam Masters](../games/slammast/README.md) | `slammastu` (USA 930713) | `slammast` (World 930713), `mbomberj` (Japan 930713) |
 

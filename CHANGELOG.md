@@ -17,6 +17,13 @@
   instead of a missing file's checksum: a split set without its parent's zip (and which zip to add), an old set
   without its `.key` file, another revision or region of the game, a hack or bad dump, or another game's set
   (`launcher/src/romcheck.cpp`, `romcheck::explain`).
+- **Muscle Bomber Duo x Ring of Destruction** (early; `games/mbombrd_rod`, sets `mbombrd` and `ringdest` side by side):
+  the project's own mix. Muscle Bomber Duo as it is (its ten wrestlers, screens, two against two, up to four players
+  and online) in Ring of Destruction's rings, a ring for each of the ladder's ten matches with its own music, and in
+  Ring of Destruction's colours: a wrestler wears its player 1 outfit, and a second, third or fourth of the same one
+  its player 2 outfit and two of Duo's. Duo's own rings are an option. The toolkit lets a game read its extra set's
+  tables (`Machine::ExtraSet`) and show a guest's stage with a camera that is not a routine's record
+  (`Guest::Camera::Set`); `--object-log`, `--layer-mask` and `--dump-graphics` for tools.
 
 ## 2.7.0
 
