@@ -46,6 +46,12 @@ inline bool IsFourth(uint32_t a) {
 inline bool InPlay4() {
     return Ram8(kFourth) != 0;
 }
+// Whether the fourth is in the game (started at the title or joined: A5+4CD's bit 3, set at 09D2D6 and 0070E2, cleared
+// when it is over): what the game's own choosing of characters is changed for. With only one to three playing the
+// game runs as the board's, though the setting is Four.
+inline bool FourthIn() {
+    return g_four && (Ram8(kStarting) & 8) != 0;
+}
 // The four records
 inline uint32_t Record(int n) {
     return n < 3 ? Player(n) : kFourth;

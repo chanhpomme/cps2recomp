@@ -7,6 +7,7 @@
 #include "beat.h"
 #include "ffightae.h"
 #include "machine.h"
+#include "state.h"
 
 #include <cstdint>
 
@@ -66,6 +67,17 @@ bool ChoicesLeftOut() {
     return beat::AttractMode() || beat::ScoreAttack() || beat::Viewing();
 }
 
+// AE keeps its switch bytes in work RAM, filled once as the board starts (000D46, 000E0A), so what a mode puts in them
+// stays until a reset. The original values are kept here (and in the save state) and put back as the mode ends.
+struct Kept {
+    uint8_t demoSound = 0;     // kSwitchesC's bit 0x20 as it was before attract mode
+    uint8_t allowContinue = 0; // kSwitchesC's bit 0x40 and kContinue as they were before score attack
+    uint8_t continueByte = 0;
+    uint8_t demoKept = 0;
+    uint8_t scoreKept = 0;
+};
+static Kept g_kept;
+
 void ModesBeforeFrame(Machine &machine) {
     beat::BeforeFrame(machine);
     // (a CPS-2 has no switches: their bytes in RAM, each bit set when its switch is on, ffightae.h)
@@ -73,11 +85,27 @@ void ModesBeforeFrame(Machine &machine) {
         return;
     }
     if (beat::AttractMode()) {
+        if (!g_kept.demoKept) {
+            g_kept.demoSound = Ram8(kSwitchesC) & 0x20;
+            g_kept.demoKept = 1;
+        }
         SetRam8(kSwitchesC, static_cast<uint8_t>(Ram8(kSwitchesC) | 0x20)); // Demo sound on (read every frame, 000E42)
+    } else if (g_kept.demoKept) {
+        SetRam8(kSwitchesC, static_cast<uint8_t>((Ram8(kSwitchesC) & ~0x20) | g_kept.demoSound));
+        g_kept.demoKept = 0;
     }
     if (beat::ScoreAttack()) {
+        if (!g_kept.scoreKept) {
+            g_kept.allowContinue = Ram8(kSwitchesC) & 0x40;
+            g_kept.continueByte = Ram8(kContinue);
+            g_kept.scoreKept = 1;
+        }
         SetRam8(kSwitchesC, static_cast<uint8_t>(Ram8(kSwitchesC) & ~0x40)); // Allow continue off
         SetRam8(kContinue, 0);                                               // (worked out as the board starts: 000E0A)
+    } else if (g_kept.scoreKept) {
+        SetRam8(kSwitchesC, static_cast<uint8_t>((Ram8(kSwitchesC) & ~0x40) | g_kept.allowContinue));
+        SetRam8(kContinue, g_kept.continueByte);
+        g_kept.scoreKept = 0;
     }
 }
 
@@ -90,6 +118,8 @@ void ModesFrame(Machine &machine) {
 
 void ModesState(Archive &ar) {
     beat::State(ar);
+    ar.Mark(0x4B455054); // KEPT
+    ar.Pod(g_kept);
 }
 
 void DescribeViewer(beat::Description &d); // viewer.cpp
@@ -103,7 +133,15 @@ void RegisterModes() {
     d.showBegun = [](const Machine &machine) { return machine.frame > kBootFrames; };
     d.canStart = [](const Machine &machine) { return machine.frame > kBootFrames; };
     d.credit = [] { SetRam8(kCredits, 1); };
-    d.credits = [] { return static_cast<int>(Ram8(kCredits)); };
+    // (with AE's own free play on, a game begun takes no credit: the credit counts as taken once the player select is
+    // reached, as the Start the mode presses is taken)
+    d.credits = [] {
+        const uint16_t step = Ram16(kStep);
+        if (Ram8(kFreePlay) && step >= 2 && step <= 0xE && Ram8(kDemo) == 0 && Ram8(kPaid) != 0) {
+            return 0;
+        }
+        return static_cast<int>(Ram8(kCredits));
+    };
     // (a game paid for: AE's own demonstration plays from the player select with neither flag set)
     d.inGame = [] {
         const uint16_t step = Ram16(kStep);

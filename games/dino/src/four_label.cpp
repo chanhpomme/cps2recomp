@@ -123,7 +123,7 @@ namespace {
     // 00B0A6: the cursor's object made (A0), from the table at 00B07E by D5 (the place times 8; the fourth's,
     // SelectLookFour: the first's)
     bool CursorFour(M68K &c) { // 00B0C8, its fields set
-        if (!g_four) {
+        if (!FourthIn()) { // (the cursors' height moved for the fourth's only when it is in the game)
             return false;
         }
         SetRam16(c.a[0] + 0x0C, static_cast<uint16_t>(Ram16(c.a[0] + 0x0C) + 0x10));
@@ -168,12 +168,14 @@ namespace {
     // while it is shown (none of the game's sprites have that one in any stage; what was in it is put back when the
     // marker has gone).
     constexpr uint32_t kMarkPalette = 0x12;
-    uint32_t g_markObject = 0, g_markList = 0;
     constexpr uint32_t kMarkWas = kOwn + 0x40;   // (what palette 12 had: 16 words; in the work RAM, as a save state keeps it)
     constexpr uint32_t kMarkSaved = kOwn + 0x60; // (a byte: 1 while it is kept there)
     // (a byte: 1 once the marker is drawn in this object list, which can be begun in one frame and done in the next;
     // in the work RAM, so that a frame run again after a rollback finds it as the first time)
     constexpr uint32_t kMarkDrawn = kOwn + 0x61;
+    // (the object being drawn and the list's place when it began, between 01405A and 01405E: two longs in the work
+    // RAM too, as the object list can span two frames and a save state or a rollback between them keeps them)
+    constexpr uint32_t kMarkObject = kOwn + 0x70, kMarkList = kOwn + 0x74; // (0x68-0x6D: the car seat, four_script.cpp)
     bool MarkerOfFour(uint32_t o) {
         return Ram8(o) != 0 && Ram16(o + 0x20) == 0x38 && Ram16(o + 0x26) == 0 && Ram8(o + 2) == 3 &&
                Ram32(o + 0x40) == At(0x093C82) && Ram16(o + 0x58) == (kFourth & 0xFFFF);
@@ -183,21 +185,24 @@ namespace {
         return false;
     }
     bool DrawBeforeFour(M68K &c) { // 01405A (bsr 0141F8; A0 the object)
-        g_markObject = 0;
+        if (!g_four) {
+            return false;
+        }
+        SetRam32(kMarkObject, 0);
         const uint32_t o = 0xFF0000u | (c.a[0] & 0xFFFF);
-        if (g_four && g_mark && MarkerOfFour(o)) {
-            g_markObject = o;
-            g_markList = c.a[4] & 0xFFFFFF;
+        if (g_mark && MarkerOfFour(o)) {
+            SetRam32(kMarkObject, o);
+            SetRam32(kMarkList, c.a[4] & 0xFFFFFF);
         }
         return false;
     }
     bool DrawnFour(M68K &c) { // 01405E, after it
-        if (g_markObject == 0) {
+        if (Ram32(kMarkObject) == 0) {
             return false;
         }
-        g_markObject = 0;
+        SetRam32(kMarkObject, 0);
         bool any = false;
-        for (uint32_t e = g_markList; e < (c.a[4] & 0xFFFFFF); e += 8) {
+        for (uint32_t e = Ram32(kMarkList); e < (c.a[4] & 0xFFFFFF); e += 8) {
             const uint16_t tile = Ram16(e + 4);
             for (uint32_t f = 0; f < 3; f++) {
                 if (tile == kMarkFrom[f] || tile == kMarkArrow[f]) {

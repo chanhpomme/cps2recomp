@@ -88,4 +88,5 @@ write to 400000 there too; no other game has it, so none of theirs changes.
   with no `video_writes`: its code hands the port no records. Its per-frame writes to CPS-A and CPS-B are plain moves
   (000554-00058C, 0E00F6, 0E00FE), but the scroll registers are written only as it starts (0E0172-0E01AA), so how it
   moves the scroll screens each frame is still to find before the list can be made.
-- **Not checked**: a playthrough to the ending; the side art's pictures as the launcher makes them.
+- A playthrough from the start to the ending, by hand (three players).
+- **Not checked**: the side art's pictures as the launcher makes them.

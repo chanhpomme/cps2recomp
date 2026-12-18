@@ -73,7 +73,7 @@ Alien vs. Predator is a three-player game. The port adds a fourth player of its 
 not have.
 
 - The Board page's **Players** setting has "Four, one chute" and "Four, a chute each" (the board's test menu has them
-  too, in System Configuration).
+  too, in System Configuration, except in the Pure preset, where it is the board's: three modes).
 - Four panels at the top of the screen where the board has three, a "4P" cursor, the fourth's own credits with a
   chute each, and its place in the high scores.
 - At the character select any character no one has chosen can be highlighted, and the first to choose one has it.

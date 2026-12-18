@@ -39,7 +39,9 @@ public:
         : m_src(sources) {}
     // A CPS-1's object list (256 entries of four words) is where its CPS-A says, in video RAM: the board copies
     // it at the start of vertical blanking for the next picture, as the CPS-2 does its object memory
-    void LatchObjectsCps1(int base = -1); // (base: the object base register's value to take it from, -1: CPS-A's own)
+    // (base: the object base register's value to take it from, -1: CPS-A's own; kept: the list itself, Machine::kCps1List
+    // bytes, in place of what is there, or null)
+    void LatchObjectsCps1(int base = -1, const uint8_t *kept = nullptr);
 
     void Reset();
     // The palette is copied from video RAM when the game writes its address register
@@ -118,10 +120,10 @@ public:
     // objectsTaken, every frame.
     const uint32_t *extraTiles = nullptr;
     static constexpr uint32_t kExtraTile = 0x80000000u;
-    // For a game's own sources that draw with colours the game's buffer has not got (Muscle Bomber Duo x Ring of
-    // Destruction's wrestlers): called with each upload of the palette as the chip takes it, to change. The colours
-    // taken are kept in a save state, so what it puts there must follow from the game's state alone. NativeVideo has
-    // its own, to be set to the same.
+    // For a game's own sources that draw with colours the game's buffer has not got (a fourth player's, Muscle Bomber
+    // Duo x Ring of Destruction's wrestlers): called with each upload of the palette as the chip takes it, to change.
+    // The colours taken are kept in a save state, so what it puts there must follow from the game's state alone.
+    // NativeVideo has its own, to be set to the same.
     void (*paletteTaken)(native_video::PaletteUpload &upload) = nullptr;
 
     // A wider picture, for a game's own sources (a widescreen feature). The board draws 384 of the 512

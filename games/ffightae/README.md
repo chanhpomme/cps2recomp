@@ -71,6 +71,9 @@ Make it with the installer, from your own sets:
 The set's files and checksums are in [game.cfg](game.cfg): your installer's result must match them, which it does when
 your two sets are the ones above.
 
+On macOS and Linux the installer (as of its current master) writes the patched files beside the patches (`ips/*.bin`)
+instead of over the originals, so its result comes out unpatched. Check your zip's checksums against game.cfg.
+
 ## Not done yet
 
 - The music: six pieces were heard asked for where their names say (the title, player select, stages 1, 3 and 5, the

@@ -148,6 +148,9 @@ namespace {
     bool GameInFour(M68K &c) { // 00A8FC, before the third's
         if (g_four && (Ram8(kStarting) & 8)) {
             SetRam8(kFourth, 1);
+            // (as the others': 00A8DE, 00A8F6, 00A90E call 0A6B74, a count of plays by place and of all, A5+75BA;
+            // PlaysCountFour has the fourth's, the place's own being a time)
+            SetRam16(kVars + 0x75BA, static_cast<uint16_t>(Ram16(kVars + 0x75BA) + 1));
         }
         return false;
     }
@@ -233,7 +236,7 @@ namespace {
         return false;
     }
     bool JoinPassFour(M68K &c) { // 00727A, 0072A6, 0072D2 (cmpi.b #$4,state: one choosing passed over)
-        if (!g_four) {
+        if (!FourthIn() && !(g_four && IsFourth(c.a[6]))) { // (or the fourth is the one joining: 0070D4 comes before its bit is set)
             return false;
         }
         c.pc = c.pc == At(0x00727A) ? 0x007292 : c.pc == At(0x0072A6) ? 0x0072BE : 0x0072EC;
@@ -241,7 +244,7 @@ namespace {
         return true;
     }
     bool JoinChosenFour(M68K &c) { // 0071EE, the chooser (A6) playing now
-        if (!g_four) {
+        if (!FourthIn() && !(g_four && IsFourth(c.a[6]))) { // (or the fourth is the one joining: 0070D4 comes before its bit is set)
             return false;
         }
         const uint32_t self = c.a[6] & 0xFFFFFF;
@@ -282,8 +285,12 @@ namespace {
         }
         return false;
     }
+    // (The game's own table at 00A53A, by who is in, gives P1 0, P2 1 in P1+P2, P3 1 in P1+P3 and in P2+P3, and 0, 1, 2
+    // in all three: each in play's rank among those in play, which is this count. The tables +118 picks from (985C,
+    // 9AE4, 9B5C, A498) have three entries each, so with all four in the fourth's 2 is the third's too: three looks
+    // is all the game has, and the fourth takes the last. With the fourth not in play the game's own routine runs.)
     bool OrderFour(M68K &c) { // 00A502
-        if (!g_four) {
+        if (!g_four || !InPlay4()) {
             return false;
         }
         uint8_t n = 0;
@@ -433,7 +440,7 @@ namespace {
         return taken;
     }
     bool SelMoveFour(M68K &c) { // 00B23A (btst d0,0x3(a6): a cursor there)
-        if (!g_four) {
+        if (!FourthIn()) {
             return false;
         }
         c.flagZ = !(SelTaken(c.a[4] & 0xFFFFFF) & (1 << (c.d[0] & 7)));
@@ -442,7 +449,7 @@ namespace {
         return true;
     }
     bool SelHereFour(M68K &c) { // 00B248, the rts of each one's frame (00B122)
-        if (g_four) {
+        if (FourthIn()) {
             uint8_t here = 0;
             for (int p = 0; p < 4; p++) {
                 if (SelIn(p)) {
@@ -454,7 +461,7 @@ namespace {
         return false;
     }
     bool SelChooseFour(M68K &c) { // 00B186: chosen (a button, the time out, or made to: 00B134)
-        if (!g_four) {
+        if (!FourthIn()) {
             return false;
         }
         const uint32_t self = c.a[4] & 0xFFFFFF;
@@ -479,7 +486,7 @@ namespace {
         return false;
     }
     bool SelChosenFour(M68K &c) { // 00B204 (move.b #$4,0x1(a4): chosen)
-        if (!g_four) {
+        if (!FourthIn()) {
             return false;
         }
         const uint32_t self = c.a[4] & 0xFFFFFF;

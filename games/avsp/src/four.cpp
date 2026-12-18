@@ -22,6 +22,7 @@
 // board does.
 #include "avsp.h"
 #include "hook_calls.h"
+#include "state.h"
 
 #include <algorithm>
 #include <cstring>
@@ -29,6 +30,8 @@
 #include <vector>
 
 namespace cps2recomp {
+
+bool FeaturesPure(); // game.cpp
 
 namespace {
     using namespace avsp;
@@ -462,7 +465,11 @@ namespace {
     // 1 three on one chute, 2 two; changed by 0B51B2 (0 to 2, round), shown by 0B51DA (24 letters from 0B51FC, 32 a
     // mode), and kept by the settings memory if not past 2 (00405C). 3 and 4 too: four with a chute each, four on one
     // chute (game.cpp's PutChoices makes them so).
+    // (only without Pure: that is the board exactly, three modes, and a four in its memory the factory's again)
     bool ModesDown(M68K &c) { // 0B51C0 (moveq #2,d1: below 0)
+        if (FeaturesPure()) {
+            return false;
+        }
         SetLow8(c.d[1], kModeFourOneChute);
         c.pc += 2;
         c.cycles += 4;
@@ -476,12 +483,18 @@ namespace {
         c.flagV = false;
     }
     bool ModesUp(M68K &c) { // 0B51CA (cmpi.b #2,d1: past the last)
+        if (FeaturesPure()) {
+            return false;
+        }
         CompareToLast(c, static_cast<uint8_t>(c.d[1]));
         c.pc += 4;
         c.cycles += 8;
         return true;
     }
     bool ModeKept(M68K &c) { // 00405C (cmpi.b #2,5(a0): a mode past it is the factory's again; 4 here)
+        if (FeaturesPure()) {
+            return false;
+        }
         CompareToLast(c, Ram8(c.a[0] + 5));
         c.pc += 6;
         c.cycles += 16;
@@ -489,7 +502,7 @@ namespace {
     }
     bool ModeWords(M68K &c) { // 0B51F0 (lsl.w #5,d1, the mode's words: from 0B51FC)
         const uint8_t mode = static_cast<uint8_t>(c.d[1]);
-        if (mode < kModeFourChutes) {
+        if (FeaturesPure() || mode < kModeFourChutes) {
             return false;
         }
         const char *words = mode == kModeFourChutes ? "4 PLAYERS 4 CHUTERS MODE" : "4 PLAYERS 1 CHUTER  MODE";
@@ -1234,10 +1247,11 @@ namespace {
                 if (theirs <= mine) {
                     SetRam8(other + 0xEB, static_cast<uint8_t>(Ram8(other + 0xEB) + 1));
                 }
-            } else if (theirs >= mine) {
+                SetRam8(self + 0xFB, static_cast<uint8_t>(Ram8(self + 0xFB) | (1 << q))); // (00F33C: always)
+            } else if (theirs >= mine) { // (00F31A: a lower score is skipped, neither counted nor marked: 00F342 looks again)
                 SetRam8(self + 0xFA, static_cast<uint8_t>(Ram8(self + 0xFA) + 1));
+                SetRam8(self + 0xFB, static_cast<uint8_t>(Ram8(self + 0xFB) | (1 << q)));
             }
-            SetRam8(self + 0xFB, static_cast<uint8_t>(Ram8(self + 0xFB) | (1 << q)));
         }
         c.cycles += 200;
         Return(c);
@@ -1795,21 +1809,48 @@ namespace {
 
     // --- The four panels, put together. The game draws its text screen (8-pixel tiles, a map of 64 x 64 at A5+24's
     // place, 900000) with a panel of 16 columns for each of three players across the 48 the picture shows, and the
-    // fourth's in columns 48-63 (above). After every frame the map is copied to video memory the game never uses
-    // (928000), the panels' rows there made four of 12 columns, and the board shown the copy (its register for the
+    // fourth's in columns 48-63 (above). After every frame the map is copied to 928000 (video memory the game uses
+    // only for the fades' palettes: below), the panels' rows there made four of 12 columns, and the board shown the copy (its register for the
     // text screen's place, which the game sets again at every frame's start, after the picture is drawn: so the copy is
     // what the board draws). The game's own map is not changed: what it draws there a little at a time stays.
     constexpr size_t kCopy = 0x28000;  // (in video memory)
+    constexpr uint32_t kCopySize = 0x4000, kPaletteSize = 0x1800;
+    // What the game has in the copy's place, which the copy hides: video memory 928000-92C000 is not unused, as the
+    // scenes' fades keep palettes there (0AFA10, 0AFC0C, 0AFC1C: 0B1B88 fills each 0x2000 page, KeepStaged). They are
+    // kept here, and shown instead of the copy while the board's palette is in that place (ShowCopy); a state keeps them
+    uint8_t g_staged[kCopySize];
     constexpr uint16_t kCopyPlace = 0x9280;
     // 000E24 sets the board's register for the text screen's place (804102) from A5+24 at the start of each frame:
     // the copy is made then (as part of the frame, so that a frame run again for online play makes it the same) and
     // the register set to it
     bool MakeCopy(); // (below)
     bool ShowCopy(M68K &c) { // 000E2C
-        if (g_four && MakeCopy()) {
+        if (!g_four) {
+            return false;
+        }
+        // (the palette page, set at 000EC4 from A5+2C at this same place in the frame: where the copy is, the board is
+        // to see what the game staged there, and no copy is made)
+        const uint32_t palette = (static_cast<uint32_t>(Ram16(kVars + 0x2C)) << 8) & 0x3FFFF;
+        if (palette < kCopy + kCopySize && palette + kPaletteSize > kCopy) {
+            std::copy_n(g_staged, kCopySize, Ram(kVideoRamLow + kCopy));
+            return false;
+        }
+        if (MakeCopy()) {
             c.nativeWrites++; // (as the game's own write: the picture drawn from the game's side is told: video/native.h)
             c.Write(0x804102, 1, kCopyPlace);
             c.nativeWrites--;
+        }
+        return false;
+    }
+    // 0B1B88 fills a palette page of 0x1800 bytes (4 KB of colours from the program with full brightness, 2 KB of
+    // black) for a fade at 920000-92C000 in steps of 2000 (0AF9D0, 0AFBCC, 0AFDA0, 0B0430: the scenes' set-up); the
+    // pages of 928000, 92A000 and 92C000 are in the copy's place, so what is put there is kept (at its rts, A0 past it)
+    bool KeepStaged(M68K &c) { // 0B1BA8
+        const uint32_t end = c.a[0], start = end - kPaletteSize;
+        const uint32_t place = kVideoRamLow + static_cast<uint32_t>(kCopy);
+        const uint32_t from = std::max(start, place), to = std::min(end, place + kCopySize);
+        if (from < to) {
+            std::copy_n(Ram(from), to - from, g_staged + (from - place));
         }
         return false;
     }
@@ -2549,6 +2590,20 @@ void FourVideo(Machine &machine) {
     }
 }
 
+// The copy's place's own: with a mark, so that a state made before it was kept loads (what is there then is the game's)
+void FourState(Archive &ar) {
+    constexpr uint32_t kStagedMark = 0x53544147;
+    if (ar.Saving()) {
+        ar.Mark(kStagedMark);
+        ar.Bytes(g_staged, sizeof(g_staged));
+    } else if (ar.NextMark(kStagedMark)) {
+        ar.Mark(kStagedMark);
+        ar.Bytes(g_staged, sizeof(g_staged));
+    } else {
+        std::copy_n(Ram(kVideoRamLow + kCopy), sizeof(g_staged), g_staged);
+    }
+}
+
 bool FourPlayers() {
     return g_four;
 }
@@ -2685,6 +2740,7 @@ void RegisterFour() {
     AddHook(0x0AC81A, "HeadingFour", HeadingFour);
     AddHook(0x01CB24, "HitsFour", HitsFour);
     AddHook(0x000E2C, "ShowCopy", ShowCopy);
+    AddHook(0x0B1BA8, "KeepStaged", KeepStaged);
 }
 
 } // namespace cps2recomp

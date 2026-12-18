@@ -100,7 +100,7 @@ namespace {
     // 015948: each in play's place among the best scores (+10A, from 51 down), shown in its panel (015974); one place
     // down for each other in play with more (015A52, by a table of the other two by place): with the other three
     bool RankFour(M68K &c) { // 015A52
-        if (!g_four) {
+        if (!g_four || !InPlay4()) { // (the board's own with the fourth not in play)
             return false;
         }
         const uint32_t self = c.a[6] & 0xFFFFFF;

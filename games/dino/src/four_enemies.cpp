@@ -24,7 +24,7 @@ namespace {
         return n < 3 ? kVars - 0x7062 + static_cast<uint32_t>(n) : kTargets;
     }
     bool ChooseFour(M68K &c) { // 032032
-        if (!g_four) {
+        if (!g_four || !InPlay4()) { // (the board's own with the fourth not in play)
             return false;
         }
         bool in[4];
@@ -88,25 +88,27 @@ namespace {
                 }
             }
             SetRam8(Points(healthiest), static_cast<uint8_t>(Ram8(Points(healthiest)) + 2));
-        }
-        for (int n = 0; n < 4; n++) {
-            if (!in[n]) {
-                continue;
+            // (the bonuses only here: with fewer than 3 going for the least-targeted, the game, at 0320B2-0320BE,
+            // gives that slot 1 and goes straight to the choosing at 032344, with no more points)
+            for (int n = 0; n < 4; n++) {
+                if (!in[n]) {
+                    continue;
+                }
+                const uint32_t p = Record(n);
+                uint8_t points = Ram8(Points(n));
+                const uint16_t state = Ram16(p + 0xA0);
+                if (state != 0 && (state & 0xF00) == 0x200) {
+                    const uint8_t low = static_cast<uint8_t>(state);
+                    points = static_cast<uint8_t>(points + (low >= 4 && low < 0x0A ? 6 : 3));
+                }
+                if (Ram8(e + 0x24) == 0) {
+                    points = static_cast<uint8_t>(points + 4);
+                }
+                if (Ram16(p + 0x04) == 0x200 && Ram8(p + 0x06) == 2) {
+                    points = static_cast<uint8_t>(points + 3);
+                }
+                SetRam8(Points(n), points);
             }
-            const uint32_t p = Record(n);
-            uint8_t points = Ram8(Points(n));
-            const uint16_t state = Ram16(p + 0xA0);
-            if (state != 0 && (state & 0xF00) == 0x200) {
-                const uint8_t low = static_cast<uint8_t>(state);
-                points = static_cast<uint8_t>(points + (low >= 4 && low < 0x0A ? 6 : 3));
-            }
-            if (Ram8(e + 0x24) == 0) {
-                points = static_cast<uint8_t>(points + 4);
-            }
-            if (Ram16(p + 0x04) == 0x200 && Ram8(p + 0x06) == 2) {
-                points = static_cast<uint8_t>(points + 3);
-            }
-            SetRam8(Points(n), points);
         }
         int chosen = 0;
         for (int n = 1; n < 4; n++) {

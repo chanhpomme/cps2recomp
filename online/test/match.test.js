@@ -682,3 +682,61 @@ test("the waiting room guesses each player's ping from where the two are, and ne
   assert.equal((await here("a", "Dallas", dallas)).body.players.find((p) => p.name === "New York").ping, dal.ping);
   assert.doesNotMatch(JSON.stringify(seen), /lat|lon|where|32\.7|96\.8|40\.7/);
 });
+
+// Two players in the waiting room, by their secrets: their ids, and a check-in that says what waits for them
+async function roomPlayers(f) {
+  const room = f.env.ROOMS.get("all");
+  const here = async (secret) => (await room.fetch("https://room/here", { method: "POST",
+    body: JSON.stringify({ secret: secret.repeat(32), name: secret, games: [f.about.game], protocol: f.about.protocol, version: f.about.version }) })).json();
+  const a = await here("a"), b = await here("b");
+  return { a: a.id, b: b.id, here };
+}
+
+test("an invitation carries its match's set to the invited player", async (t) => {
+  const f = fixture(t), { a, b, here } = await roomPlayers(f);
+  const host = await start(f, { listed: false, invite: b, from: a, set: "FT3" });
+  const seen = await here("b");
+  assert.equal(seen.invitations.length, 1);
+  assert.equal(seen.invitations[0].code, host.code);
+  assert.equal(seen.invitations[0].set, "FT3");
+});
+
+test("two players inviting each other at once: the second host is told to join the first's match", async (t) => {
+  const f = fixture(t), { a, b, here } = await roomPlayers(f);
+  const first = await start(f, { listed: false, invite: b, from: a, set: "Casual" });
+  const second = await start(f, { listed: false, invite: a, from: b, set: "FT5" });
+  const told = await f.poll(second);
+  assert.equal(told.body.invite, "crossed");
+  assert.equal(told.body.join, first.code);
+  // (the first invitation still waits for b; a is not given the second)
+  assert.deepEqual((await here("b")).invitations.map((i) => i.code), [first.code]);
+  assert.deepEqual((await here("a")).invitations, []);
+  assert.equal((await f.poll(first)).body.invite, undefined);
+  // (and joining it, as the second host's game then does, works)
+  assert.equal((await f.join(first.code, 7100)).status, 200);
+});
+
+test("invitations to different games don't cross", async (t) => {
+  const f = fixture(t), { a, b, here } = await roomPlayers(f);
+  await start(f, { listed: false, invite: b, from: a });
+  const other = await start(f, { listed: false, invite: a, from: b, game: "sfa3" });
+  assert.notEqual((await f.poll(other)).body.invite, "crossed");
+  assert.equal((await here("a")).invitations.length, 1);
+});
+
+test("a match not listed (an invitation's) shows in the lobby only while it runs with spectators allowed", async (t) => {
+  const f = fixture(t);
+  const listed = async () => (await f.request("/v1/lobby/mvsc?protocol=10")).body.matches.map((m) => [m.code, m.watching]);
+  const host = await start(f, { listed: false, spectators: true });
+  await f.poll(host);
+  assert.deepEqual(await listed(), [], "waiting: never joinable from the lobby");
+  assert.equal((await f.join(host.code, 7001)).status, 200);
+  await f.poll(host, "", true);
+  assert.deepEqual(await listed(), [[host.code, true]], "running: there to watch");
+  await f.poll(host);
+  assert.deepEqual(await listed(), [], "stopped: gone again");
+  const closed = await start(f, { listed: false, spectators: false });
+  assert.equal((await f.join(closed.code, 7002)).status, 200);
+  await f.poll(closed, "", true);
+  assert.deepEqual(await listed(), [], "no spectators: never shown");
+});

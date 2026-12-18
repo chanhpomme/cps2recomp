@@ -179,7 +179,7 @@ namespace {
 
     // 01ED16 (the rts after 01ECFA set the code's count for three): the fourth's
     bool CodeCountFour(M68K &) {
-        if (Four()) {
+        if (FourthIn()) {
             SetRam8(Player(3) + 6, 0x3C);
         }
         return false;
@@ -187,7 +187,7 @@ namespace {
 
     // 01ED24 (003C5C done for three, unless A5-5541 is set: 01ED18): the fourth's, as 003C84 does the third's
     bool CodeFour(M68K &c) {
-        if (Four() && Ram8(kVars - 0x5541) == 0) {
+        if (FourthIn() && Ram8(kVars - 0x5541) == 0) {
             CallKeeping(c, 0x003C94, [&] {
                 const uint8_t now = Ram8(kControls + 3), before = Ram8(kControls + 7);
                 c.a[0] = Player(3);
@@ -209,7 +209,7 @@ namespace {
     };
 
     bool LoopFour(M68K &c) {
-        if (!Four()) {
+        if (!FourthIn()) { // (the board's own loop while the fourth is not in: 0A44C0 clears +14C of each record it counts)
             return false;
         }
         for (const Loop &loop : kLoops) {
@@ -296,6 +296,9 @@ namespace {
     // 03742A: the health (+52) of those in of the first three, added up, against a low and a high mark for their
     // number (037466: 08/48, 10/96, 18/D2): below the low 00DD14, above the high 00DD1C. With four the fourth's too, and
     // four's marks as the table goes on (20/10E).
+    // (The game's own low and high ways out of 03742A are `jmp $DD14` and `jmp $DD1C` (03745A, 037460), with 03742A's
+    // return address still on the stack for the rts that ends 00DD14's and 00DD1C's way on (bra 00DDE8 / 00DDD6, then
+    // the caller's); only the middle one is an rts (037458). So c.pc = 00DD14 here is the game's jmp, not a leak.)
     bool HealthMarksFour(M68K &c) { // 037448 (subq.b #1,d0: d0 how many, d1 their health)
         if (!FourthIn()) {
             return false;
@@ -342,6 +345,8 @@ namespace {
             Return(c);
             return true;
         }
+        // (00DC94 is sub.b d0,1EE(a5), wrapping as here, and 00DC98 bra 00DDE8: the floor at A5+1F0, signed, which
+        // brings a wrapped 0xFE back up; the same as the game's own, which has no clamp of its own before it)
         SetRam8(kVars + 0x1EE, static_cast<uint8_t>(Ram8(kVars + 0x1EE) - eased));
         c.pc = 0x00DDE8; // (as 00DC98 goes on)
         return true;
@@ -400,7 +405,9 @@ namespace {
     // stage 1's transceiver; 12C908, 12C930, 12C958): all four walked to the corner of the stage, off the picture, and
     // the scene waited for them. With four and none there: the first three take three's spots, the fourth the next
     // lane below them, in the middle.
-    constexpr uint32_t kSpotPlayer = kVars + 0x7739; // (which player in is given a spot next, from 0)
+    // (00A034 is move.b 7739(a5),d0; lsl.w #2,d0; add.w d1,d0: the game picks the player from the counter too, so d0
+    // here is 4 * the player + d1; it is taken from d0 as the game's own read of it. 00A03C-00A048 are the two moves
+    // and the rts, so Return(c) skips nothing else.)
     bool SpotFour(M68K &c) { // 00A03C (a4 the table, d1 the count's offset, d0 + the player's)
         if (!Four() || (c.d[1] & 0xFFFF) != 24) {
             return false;
@@ -411,7 +418,11 @@ namespace {
                 return false;
             }
         }
-        const unsigned player = Ram8(kSpotPlayer) & 3;
+        const uint32_t offset = (c.d[0] & 0xFFFF) - 24;
+        if (offset >= 16) { // (a player past the fourth: the game's own read)
+            return false;
+        }
+        const unsigned player = offset / 4;
         uint16_t x, y;
         if (player < 3) {
             x = c.bus.Read16(table + 12 + player * 4);

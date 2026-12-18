@@ -202,6 +202,7 @@ void Machine::InterruptAck(unsigned) {
 }
 
 int (*Machine::objectBankShown)(Machine &) = nullptr;
+const uint8_t *(*Machine::objectListShown)(Machine &) = nullptr;
 
 void Machine::RunFrame() {
     // (the picture's width is the frame's: what is asked for while it runs is for the next)
@@ -249,7 +250,8 @@ void Machine::RunFrame() {
 
 void Machine::RunLine() {
     // (Board::outputMirror: the object registers as the program last wrote them at FFFFF0-FFFFFB, where work RAM
-    // keeps them; a write to 400000 is put there too, WriteRegister)
+    // keeps them; a write to 400000 is put there too, WriteRegister). This feeds only the board model's objectRegs, not
+    // NativeVideo's.
     if (m_roms.board.outputMirror) {
         for (int n = 0; n < 6; n++) {
             objectRegs[n] = Word(&ram[0xFFF0 + n * 2]);
@@ -312,10 +314,11 @@ void Machine::RunLine() {
         UpdateInterruptLevel();
         if (m_cps1) {
             const int base = objectBankShown && !cpu.ownHooked ? objectBankShown(*this) : -1;
-            video.LatchObjectsCps1(base);
+            const uint8_t *const kept = objectListShown && !cpu.ownHooked ? objectListShown(*this) : nullptr;
+            video.LatchObjectsCps1(base, kept);
             if (nativeVideo.Active()) {
                 nativeVideo.frame = frame;
-                nativeVideo.BoardObjectsCps1(native_video::DecodeObjectsCps1(videoRam.data(), cpsA, base), video.Options(), base);
+                nativeVideo.BoardObjectsCps1(native_video::DecodeObjectsCps1(videoRam.data(), cpsA, base, kept), video.Options(), base, kept);
             }
         } else {
             {   // (the sprite engine's walk of the list it shows, which holds up the 68000's object RAM accesses: M68K::ObjectWait)
