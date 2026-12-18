@@ -17,9 +17,5 @@ inline constexpr std::array<Place, 0> kPlaces = {};
 
 // What the game's own sources add to the shared ones (games/<id>/src; none for this game but this)
 inline void RegisterOwnSources() {}
-// ... and the damage about to come off a wrestler's health (his record), as it comes off (as it is, here)
-inline uint16_t DamageDealt(uint32_t, uint16_t damage) {
-    return damage;
-}
 
 } // namespace cps2recomp::slammast::family

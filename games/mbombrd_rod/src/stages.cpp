@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy
 //
-// Muscle Bomber Duo x Ring of Destruction's rings: a Ring of Destruction ring behind Duo's match (fight/guest_stages.h,
-// docs/plans/DUO-RING.md), Ring of Destruction's board run beside Duo's as a guest (game.cfg's guests;
-// games/ringdest/guest.h). Here is what is Duo's: its camera, when its ring is shown, and what of its picture is laid over
-// the other ring.
+// Muscle Bomber Duo x Ring of Destruction's rings: a Ring of Destruction ring, with its music, behind Duo's match
+// (fight/guest_stages.h, docs/plans/DUO-RING.md), Ring of Destruction's board run beside Duo's as a guest (game.cfg's
+// guests; games/ringdest/guest.h). Here is what is Duo's: its camera, which ring each match has and when it is shown,
+// what of its picture is laid over the other ring, and its entrances before a match, left out.
 //
-// Duo's camera: FF8D22 across (about 0EC-1EC in its matches), FF8FF4 down (decimal 150-194: the larger, the lower its ring is
-// drawn; Ring of Destruction's is kept at its lowest, OnTheRing). Its layers: objects (its wrestlers, colour sets 00-03;
-// their shadows, 07; what they pick up, 13), scroll screen 1 (its panel: the faces, bars, clock), 2 (its ring) and 3 (its
-// crowd). Colour sets 19, 1E and 1F are its ring's front
-// posts and ropes, objects of its stage. A wrestler's record (+00 bit 7) is in play in a match only.
+// Duo's camera: FF8D22 across (about 0EC-1EC in its matches), FF8FF4 down (decimal 150-194: the larger, the lower its
+// ring is drawn; Ring of Destruction's is kept at its lowest, OnTheRing). Its layers: objects (its wrestlers, colour sets
+// 00-03; their shadows, 07; what they pick up, 13), scroll screen 1 (its panel: the faces, bars, clock), 2 (its ring) and
+// 3 (its crowd). Colour sets 19, 1E and 1F are its ring's front posts and ropes, objects of its stage.
 #include "family.h"
 #include "game.h"
 #include "lift.h"
@@ -22,6 +21,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <vector>
 
 namespace cps2recomp::slammast::family {
@@ -74,8 +74,8 @@ namespace {
     // How far up its camera is wanted: enough for the highest wrestler
     int Rise() {
         int rise = 0;
-        for (int n = 0; n < 4; n++) {
-            const uint32_t record = kRecord + n * kRecordSize;
+        for (int n = 0; n < kSlots; n++) {
+            const uint32_t record = Record(n);
             if (WrestlerDrawn(n)) {
                 const int top = MatLine(record) - (static_cast<int16_t>(Ram16(record + kHeight)) - kOnTheMat) - kTall;
                 rise = std::max(rise, kTop - top);
@@ -84,50 +84,81 @@ namespace {
         return std::clamp(rise, 0, kMostUp);
     }
 
-    bool InMatch() {
-        // (the match's own steps: its round called (12), the wrestling (13), its end in the ring (14-16). Not the
-        // select, the continue or the game over, where Duo's records can still be in play and its own screens show)
-        const uint16_t step = Ram16(kStepAt);
-        if (step < 12 || step > 16) {
-            return false;
-        }
-        if (step >= 14) {
-            return true; // (the match's end: its result called in the ring, whoever is still in play, "no contest" too)
-        }
-        for (int n = 0; n < 4; n++) {
-            if (Ram8(kRecord + n * kRecordSize) & 0x80) {
-                return true;
-            }
-        }
+} // namespace
+
+bool InMatch() {
+    // (the match's own steps: its round called (12), the wrestling (13), its end in the ring (14-16). Not the
+    // select, the continue or the game over, where Duo's records can still be in play and its own screens show)
+    const uint16_t step = Ram16(kStepAt);
+    if (step < 12 || step > 16) {
         return false;
     }
+    if (step >= 14) {
+        return true; // (the match's end: its result called in the ring, whoever is still in play, "no contest" too)
+    }
+    for (int n = 0; n < kSlots; n++) {
+        if (Ram8(Record(n)) & 0x80) {
+            return true;
+        }
+    }
+    return false;
+}
 
-    // The Stage page's choice of ring: each match's own (the first), or one of Ring of Destruction's fourteen, in its
-    // own order (its rings' numbers 0-13: the choice's number less 1)
+namespace {
+    // The ladder's rings, one for each of its ten matches (decided 2026-12-17), by Ring of Destruction's numbers
+    // (ringdest_guest::kStageNames): Oni's, Biff's, Titan's, Grater's, Stingray's, Haggar's, Gunloc's, Jumbo's,
+    // Scorpion's, Ortega's. Duo's match number is FF9FB8 (1-10, set on the select; found from ladder runs, 2026-12-11);
+    // a versus game's is 1.
+    constexpr uint32_t kMatchAt = 0xFF9FB8;
+    constexpr int kLadder[] = {0, 1, 3, 4, 5, 6, 7, 11, 12, 13};
+    constexpr int kMatches = static_cast<int>(std::size(kLadder));
+
+    // The Stage page's choice of ring: the ladder's (the first), or always one of them
     constexpr const char *kRingFeature = "rod_ring";
-    const std::vector<const char *> kRingChoices = {
-        "Each match's own: the other team's leader's", "Oni's", "Biff's", "Black Widow's", "Titan's", "Grater's",
-        "Stingray's", "Haggar's", "Gunloc's", "Saber's", "Rasta's", "Wraith's", "Jumbo's", "Scorpion's", "Ortega's"};
-    const std::vector<const char *> kRingIds = {"own", "oni", "biff", "black_widow", "titan", "grater", "stingray",
-                                                "haggar", "gunloc", "saber", "rasta", "wraith", "jumbo", "scorpion",
-                                                "ortega"};
+    const std::vector<const char *> kRingChoices = {"The ladder's: a ring for each match", "Oni's", "Biff's", "Titan's",
+                                                    "Grater's", "Stingray's", "Haggar's", "Gunloc's", "Jumbo's",
+                                                    "Scorpion's", "Ortega's"};
+    const std::vector<const char *> kRingIds = {"own",     "oni",    "biff",  "titan",    "grater", "stingray",
+                                                "haggar",  "gunloc", "jumbo", "scorpion", "ortega"};
 
-    // The ring wanted: the other team's first wrestler's home ring, as Ring of Destruction fights a match on the second
-    // player's
+    // The ring wanted (Host::wanted): 1 + its number, 0 Duo's own
     int Wanted() {
         if (!InMatch() || FeatureOn("duo_rings")) {
             return 0;
         }
-        if (const int ring = FeatureValue(kRingFeature); ring > 0) {
-            return ring; // (the player's choice, the Stage page's: its ring ring - 1)
+        if (const int chosen = FeatureValue(kRingFeature); chosen > 0 && chosen <= kMatches) {
+            return 1 + kLadder[chosen - 1];
         }
-        // (by Ring of Destruction's numbers: a new wrestler's own ring, not his template's)
-        const int who = RodWrestler(2);
-        return who >= 0 && who < static_cast<int>(ringdest_guest::kHomeRing.size()) ? 1 + ringdest_guest::kHomeRing[who] : 1;
+        const int match = std::clamp<int>(Ram8(kMatchAt), 1, kMatches);
+        return 1 + kLadder[match - 1];
+    }
+
+    // The match's colours of Duo's objects (the count of a pin, "PIN", its sparks...): the entrance leaves object colour
+    // sets 4-10, 13, 14, 16, 19 and 1C-1F as its bank at 1828A8 has them (32 sets, one after the other), at full
+    // brightness; skipped, some are still the versus screen's and the rest half faded. Put in at its end, once (a flag
+    // in RAM the game does not use, so that a frame run again or a save state is the same), to the colours in video
+    // memory as Duo writes them (its palette at 914000 in its matches)
+    constexpr uint32_t kColoursOwed = 0xFF7F1A, kMatchBank = 0x1828A8, kPalette = 0x914000;
+    constexpr uint8_t kMatchSets[] = {4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10, 0x13, 0x14, 0x16, 0x19, 0x1C,
+                                      0x1D, 0x1E, 0x1F};
+
+    // (the result's bonus figures orange: RegisterStages)
+    bool TallyOrange(M68K &) {
+        if (Ram8(0xFFCAD6) == 0x0E) {
+            SetRam8(0xFFCAD6, 0x0C);
+        }
+        if (Ram8(0xFFCAD7) == 0x05) {
+            SetRam8(0xFFCAD7, 0x01);
+        }
+        return false;
+    }
+
+    bool EntranceSkipped() {
+        return !FeatureOn("duo_entrances");
     }
 } // namespace
 
-void OnTheRing(uint16_t *list, int last) {
+void OnTheRing(uint16_t *list, int &last) {
     const Machine *board = guest_stages::ShownBoard();
     if (!board) {
         return;
@@ -135,11 +166,11 @@ void OnTheRing(uint16_t *list, int last) {
     const int risen = static_cast<int16_t>(board->ram[kRodCameraUp & 0xFFFF] << 8 | board->ram[(kRodCameraUp + 1) & 0xFFFF]);
     // Each wrestler's move down (lines), and where his shadow is drawn (from his record: his place across, less Duo's
     // camera's, kShadowAcross on; his feet's line on Duo's mat by his depth, kShadowBelow under)
-    int move[4] = {}, shadowX[4] = {}, shadowLow[4] = {};
-    bool in[4] = {};
+    int move[kSlots] = {}, shadowX[kSlots] = {}, shadowLow[kSlots] = {};
+    bool in[kSlots] = {};
     const int down = static_cast<int16_t>(Ram16(kCameraDown));
-    for (int n = 0; n < 4; n++) {
-        const uint32_t record = kRecord + n * kRecordSize;
+    for (int n = 0; n < kSlots; n++) {
+        const uint32_t record = Record(n);
         in[n] = WrestlerDrawn(n); // (one pinned or beaten too: out of play, drawn still)
         const int depth = std::clamp<int>(static_cast<int16_t>(Ram16(record + kDepth)), kDuoFront, kDuoBack);
         move[n] = MatLine(record) + risen - (down + kDuoFeet - depth);
@@ -171,7 +202,7 @@ void OnTheRing(uint16_t *list, int last) {
                  (list[end + 1] & 0x1FF) == (list[end - 3] & 0x1FF) && std::abs(Wrapped9(list[end] - list[end - 4])) <= 40);
         const int across = (left + right) / 2;
         int best = 1 << 20, n = -1;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < kSlots; k++) {
             if (!in[k]) {
                 continue;
             }
@@ -188,13 +219,13 @@ void OnTheRing(uint16_t *list, int last) {
     }
     for (int at = 0; at <= last; at += 4) {
         const int set = list[at + 3] & 0x1F;
-        int n = set < 4 ? set : -1;
+        int n = set < kSlots ? set : -1;
         if (set == kShadows && at / 4 < 0x100) {
             n = owner[at / 4];
         }
         // (the rest of Duo's objects, what the wrestlers pick up: down as far as its camera has risen)
         int by = n >= 0 && in[n] ? move[n] : risen;
-        if (set < 4 && Monkey(list[at + 2])) {
+        if (set < kSlots && Monkey(list[at + 2])) {
             by = kRodRope + risen - (down + kDuoRope);
         }
         const uint16_t y = list[at + 1];
@@ -208,17 +239,6 @@ void OnTheRing(uint16_t *list, int last) {
 // the match. Here, unless the feature brings them back: step 8 ends as soon as the match is called up (as it would
 // end: FFC270 1, the fade FFA004 0F, then step 9), and step 10 finds its flag set at once; the screen is black meanwhile
 // (src/rod.cpp). The game's own steps, the same on every machine: a match feature (online, the host's).
-namespace {
-    // The match's colours of Duo's objects (the count of a pin, "PIN", its sparks...): the entrance leaves object colour
-    // sets 4-10, 13, 14, 16, 19 and 1C-1F as its bank at 1828A8 has them (32 sets, one after the other), at full
-    // brightness; skipped, some are still the versus screen's and the rest half faded. Put in at its end, once (a flag
-    // in RAM the game does not use, so that a frame run again or a save state is the same), to the colours in video
-    // memory as Duo writes them (its palette at 914000 in its matches)
-    constexpr uint32_t kColoursOwed = 0xFF7F1A, kMatchBank = 0x1828A8, kPalette = 0x914000;
-    constexpr uint8_t kMatchSets[] = {4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10, 0x13, 0x14, 0x16, 0x19, 0x1C,
-                                      0x1D, 0x1E, 0x1F};
-} // namespace
-
 void EntranceColours(Machine &m) {
     if (!Ram8(kColoursOwed) || Ram16(kStepAt) < 12) {
         return; // (after the match's first frame, step 12's: there Duo sets them half bright, as it found them)
@@ -231,22 +251,6 @@ void EntranceColours(Machine &m) {
         }
     }
 }
-
-namespace {
-    bool TallyOrange(M68K &) {
-        if (Ram8(0xFFCAD6) == 0x0E) {
-            SetRam8(0xFFCAD6, 0x0C);
-        }
-        if (Ram8(0xFFCAD7) == 0x05) {
-            SetRam8(0xFFCAD7, 0x01);
-        }
-        return false;
-    }
-
-    bool EntranceSkipped() {
-        return !FeatureOn("duo_entrances");
-    }
-} // namespace
 
 bool InEntrance() {
     const uint16_t step = Ram16(kStepAt);
@@ -261,6 +265,17 @@ void RegisterStages() {
     AddHook(0x001D2C, "EntranceSkipped", [](M68K &c) { // (step 8, the match called up)
         if (!EntranceSkipped()) {
             return false;
+        }
+        // What the place's name (005F28, called here) does before it is shown: its match's place, FF8FFC, the match
+        // number + 0F (the tenth's 1 + 0F, the champions' arena: the ending's ring is that place's, and was garbage when
+        // it was left as it was), and the match's counts cleared
+        const uint8_t match = Ram8(kMatchAt);
+        SetRam8(0xFF8FFC, static_cast<uint8_t>((match == 10 ? 1 : match) + 0x0F));
+        for (uint32_t a : {0xFFA038u, 0xFFA034u, 0xFFC3B6u, 0xFFA032u, 0xFFA036u, 0xFFC3B4u, 0xFFA21Eu}) {
+            SetRam16(a, 0);
+        }
+        for (uint32_t a : {0xFFA0BCu, 0xFFA0BDu, 0xFFCAE3u, 0xFFCAE2u, 0xFFC45Eu}) {
+            SetRam8(a, 0);
         }
         SetRam16(0xFFC270, 1);
         SetRam8(0xFFA004, 0x0F);
@@ -300,11 +315,11 @@ void RegisterStages() {
     });
     // (on the Stage page; they change nothing of the game's play: online, each player sees the rings of their own choice)
     TheGame().features.push_back({"duo_rings", "Stage", "Muscle Bomber Duo's rings",
-                                  "Matches are fought in Muscle Bomber Duo's own rings, not Ring of Destruction's."});
+                                  "Matches are fought in Muscle Bomber Duo's own rings, with its own music, not Ring of "
+                                  "Destruction's."});
     TheGame().features.push_back({kRingFeature, "Stage", "Ring",
-                                  "Which of Ring of Destruction's rings matches are fought in: each match's own (the other "
-                                  "team's first wrestler's home ring, as Ring of Destruction has it), or always the one "
-                                  "chosen.",
+                                  "Which of Ring of Destruction's rings matches are fought in: the ladder's, a ring of its "
+                                  "own for each of the ten matches, or always the one chosen.",
                                   0, kRingChoices, kRingIds});
     guest_stages::Host host;
     // (every match is in one of Ring of Destruction's rings: its rounds made ready on their thread from the start, else
@@ -322,8 +337,13 @@ void RegisterStages() {
     host.notTheStage = [](uint32_t, uint16_t attributes) { return (attributes & 0x1F) < 0x19; };
     host.panelLayers = 0x2;
     host.wanted = Wanted;
-    // (the music is Duo's own throughout, its match tunes too (decided 2026-12-10): no tune is given to the ring, whose
-    // own music is not heard)
+    // The music: in a Ring of Destruction ring, its own (its guest board's, from its round there) in place of Duo's
+    // match tunes, 21-29 (decided 2026-12-17; the match's other sounds Duo's), at half its own level: Ring of
+    // Destruction's matches are about 2.5 times as loud as Duo's
+    for (uint16_t tune = 0x21; tune <= 0x29; tune++) {
+        host.stageTunes.push_back(tune);
+    }
+    host.guestLevel = 0x8000;
     guest_stages::Register(host, {ringdest_guest::Description()});
 }
 

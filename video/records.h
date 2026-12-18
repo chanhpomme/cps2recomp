@@ -90,7 +90,6 @@ namespace native_video {
         bool signedCps1X = false; // keep software sprite positions beyond the edges of the 512-column raster
         bool (*hideObject)(uint32_t tile, uint16_t attributes) = nullptr;
         void (*objectsTaken)(uint16_t *list, int &last) = nullptr;
-        const uint32_t *extraTiles = nullptr; // (Video::extraTiles)
         bool markObjects = false;
         unsigned markLayers = 0;
         unsigned layerMask = 0xF;

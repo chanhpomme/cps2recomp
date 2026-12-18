@@ -3,6 +3,10 @@
 A game of its own (`games/mbombrd_rod`) that plays exactly as Muscle Bomber Duo does (2 on 2, up to four players, CPU
 teams) with Ring of Destruction's wrestlers, rings and look. Decided on 2026-12-09.
 
+> **2026-12-17:** made smaller. Ring of Destruction's own four wrestlers and its screens are out; what is left is its
+> rings, their music and its colours on Duo's ten (games/mbombrd_rod/PROGRESS.md, "Now"). The plan below is the
+> first version's.
+
 ## Why Duo's program, not Ring of Destruction's
 
 The two games are made from different programs (`tools/portmap.py` found nothing in common) on different boards: Duo

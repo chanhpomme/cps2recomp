@@ -109,21 +109,13 @@ public:
     // list, with the copy the picture is made from, to change. `list` is 1024 entries of four words;
     // `last` is where the last entry in use starts in it (-4: none), and is to be kept right.
     void (*objectsTaken)(uint16_t *list, int &last) = nullptr;
-    // (for tools: the list as it was taken, objectsTaken's change and all)
+    // (the list as it was taken, objectsTaken's change and all)
     const uint16_t *LatchedObjects() const {
         return m_objects;
     }
-    // A CPS-1 game's entries drawn from the extra set's graphics (game.cfg's extra_set, a CPS-2's: Muscle Bomber Duo x Ring
-    // of Destruction's wrestlers): 256 words, one for each entry of the list as objectsTaken left it; 0 the board's own
-    // entry, else kExtraTile | the entry's first tile in the extra set's graphics, its block's tiles going on as a CPS-2's
-    // (native_video::BlockTile) and the graphics mapper not asked. Not part of a save state: who sets it fills it in
-    // objectsTaken, every frame.
-    const uint32_t *extraTiles = nullptr;
-    static constexpr uint32_t kExtraTile = 0x80000000u;
-    // For a game's own sources that draw with colours the game's buffer has not got (a fourth player's, Muscle Bomber
-    // Duo x Ring of Destruction's wrestlers): called with each upload of the palette as the chip takes it, to change.
-    // The colours taken are kept in a save state, so what it puts there must follow from the game's state alone.
-    // NativeVideo has its own, to be set to the same.
+    // For a game's own sources that draw with colours the game's buffer has not got (a fourth player's): called with
+    // each upload of the palette as the chip takes it, to change. The colours taken are kept in a save state, so what it
+    // puts there must follow from the game's state alone. NativeVideo has its own, to be set to the same.
     void (*paletteTaken)(native_video::PaletteUpload &upload) = nullptr;
 
     // A wider picture, for a game's own sources (a widescreen feature). The board draws 384 of the 512
@@ -175,7 +167,6 @@ public:
         o.signedCps1X = wide.signedCps1X;
         o.hideObject = hideObject;
         o.objectsTaken = objectsTaken;
-        o.extraTiles = extraTiles;
         o.markObjects = markObjects;
         o.markLayers = markLayers;
         o.layerMask = layerMask;

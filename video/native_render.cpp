@@ -79,8 +79,6 @@ void Raster::Objects(const ObjectList &list, const PictureOptions &options) {
             const bool blocks = (attr & 0xFF00) != 0;
             const int across = blocks ? ((attr >> 8) & 0x0F) + 1 : 1, down = blocks ? ((attr >> 12) & 0x0F) + 1 : 1;
             const bool flipX = attr & 0x20, flipY = attr & 0x40;
-            // (an entry of the extra set's: Video::extraTiles)
-            const uint32_t extraTile = options.extraTiles && m_extraGraphics && i / 4 < 0x100 ? options.extraTiles[i / 4] : 0;
             for (int ty = 0; ty < down; ty++) {
                 for (int tx = 0; tx < across; tx++) {
                     ObjectTile t;
@@ -89,10 +87,7 @@ void Raster::Objects(const ObjectList &list, const PictureOptions &options) {
                     t.y = static_cast<int16_t>((y + ty * 16) & 0x1FF);
                     const int cx = flipX ? across - 1 - tx : tx, cy = flipY ? down - 1 - ty : ty;
                     t.tile = (code & ~0xFu) + ((code + cx) & 0xF) + 0x10 * cy;
-                    if (extraTile) {
-                        t.tile = BlockTile(extraTile & 0x7FFFFFFFu, cx, cy, flipX || flipY, false);
-                        t.extra = true;
-                    } else if (m_gfx) {
+                    if (m_gfx) {
                         // (through the graphics mapper, in 8-pixel units as the scroll screens': Video::DrawObjectsCps1)
                         const int64_t mapped = m_gfx->Map(0, t.tile << 1);
                         t.tile = mapped < 0 ? kNoTile : static_cast<uint32_t>(mapped >> 1);
@@ -189,17 +184,14 @@ void Raster::DrawScroll(int which, int rasterLine, const Layers &layers, const u
                 attr = itsAttr;
             }
         }
-        // (a tile of another set's, a CPS-2's: in its graphics, where a CPS-2 has it, whatever this board is)
-        const bool extra = m_extraGraphics && scrollExtra && scrollExtra[(base + index * 4) / 4];
-        const uint32_t from = extra ? 0x800000 : tiles;
         uint32_t at;
         int rowBytes;
         switch (which) {
-        case 0: at = from + code * 64 + ((column & 1) ? 4 : 0); rowBytes = 8; break; // (odd columns: a strip's right half)
-        case 1: at = from + code * 128; rowBytes = 8; break;
-        default: code &= 0x3FFF; at = from + code * 512; rowBytes = 16; break;
+        case 0: at = tiles + code * 64 + ((column & 1) ? 4 : 0); rowBytes = 8; break; // (odd columns: a strip's right half)
+        case 1: at = tiles + code * 128; rowBytes = 8; break;
+        default: code &= 0x3FFF; at = tiles + code * 512; rowBytes = 16; break;
         }
-        if (m_gfx && !extra) {
+        if (m_gfx) {
             // (a CPS-1 whose mapper does not keep the tiles in order: in 8-pixel units, a 16-pixel tile two, a 32-pixel
             // tile eight; one it has nowhere is not drawn: Video::DrawScroll)
             const int64_t mapped = m_gfx->Map(which + 1, code << (which == 0 ? 0 : which == 1 ? 1 : 3));
@@ -208,12 +200,14 @@ void Raster::DrawScroll(int which, int rasterLine, const Layers &layers, const u
             }
             at = static_cast<uint32_t>(mapped) * 64 + (which == 0 && (column & 1) ? 4 : 0);
         }
-        if (m_plus && !extra && (attr & kScrollSecondHalf)) {
+        if (m_plus && (attr & kScrollSecondHalf)) {
             at += kHalfBytes;
         }
         const int line = static_cast<int>(y & (size - 1));
         const bool flipX = attr & 0x20, flipY = attr & 0x40;
         at += static_cast<uint32_t>(flipY ? size - 1 - line : line) * rowBytes;
+        // (a tile of another set's: in its graphics)
+        const bool extra = m_extraGraphics && scrollExtra && scrollExtra[(base + index * 4) / 4];
         const uint8_t *graphics = extra ? m_extraGraphics : m_graphics;
         if (at + rowBytes > (extra ? m_extraGraphicsSize : m_graphicsSize)) {
             continue;
@@ -363,8 +357,7 @@ static void FillHoles(uint16_t *pens, int width, int side) {
     }
 }
 
-void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
-                      const uint8_t *scrollExtra) const {
+void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out) const {
     const int rasterLine = line + kFirstLine, width = kWidth + 2 * options.side;
     uint16_t pens[kMaxWidth];
     uint8_t priority[kMaxWidth], high[kMaxWidth];
@@ -404,13 +397,12 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
                 }
                 const int row = rasterLine - sy;
                 const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - row : row) * 8;
-                const uint8_t *const graphics = t.extra && m_extraGraphics ? m_extraGraphics : m_graphics;
-                if (at + 8 > (t.extra && m_extraGraphics ? m_extraGraphicsSize : m_graphicsSize)) {
+                if (at + 8 > m_graphicsSize) {
                     continue;
                 }
                 uint8_t pixels[16];
-                Unpack(&graphics[at], pixels);
-                Unpack(&graphics[at + 4], pixels + 8);
+                Unpack(&m_graphics[at], pixels);
+                Unpack(&m_graphics[at + 4], pixels + 8);
                 for (int k = 0; k < 16; k++) {
                     const int px = sx + k;
                     if (px < 0 || px >= width || claimed[px]) {
@@ -441,7 +433,7 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
                 memset(high, 0, sizeof(high));
             }
             DrawScroll(static_cast<int>(layer) - 1, rasterLine, layers, videoRam, options, width, pens, priority, static_cast<uint8_t>(1u << n),
-                       scrollExtra, belowObjects ? high : nullptr);
+                       nullptr, belowObjects ? high : nullptr);
         }
     }
     for (int x = 0; x < width; x++) {
@@ -460,7 +452,7 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
 void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
                   const uint8_t *scrollExtra) const {
     if (m_cps1) {
-        LineCps1(line, layers, videoRam, options, out, scrollExtra);
+        LineCps1(line, layers, videoRam, options, out);
         return;
     }
     const int rasterLine = line + kFirstLine;

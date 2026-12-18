@@ -2,6 +2,65 @@
 
 The plan, and why it is made this way: [docs/plans/DUO-RING.md](../../docs/plans/DUO-RING.md).
 
+## Now: Duo's game, Ring of Destruction's rings, music and colours (2026-12-17)
+
+Decided 2026-12-17: Ring of Destruction's four of its own, its player select, versus and result portraits, panel faces,
+belt and ending captions and ratings icons are taken out; Duo's own screens and ten wrestlers are back as they were.
+What is left of Ring of Destruction:
+
+- **Its rings** (`src/stages.cpp`, as below: its board a guest, Duo's wrestlers drawn on its mat, the entrance skipped),
+  one for each of the ladder's ten matches by Duo's match number FF9FB8 (decided 2026-12-17: Oni's, Biff's, Titan's,
+  Grater's, Stingray's, Haggar's, Gunloc's, Jumbo's, Scorpion's, Ortega's; Black Widow's, Saber's, Rasta's and Wraith's
+  are not used). A versus game's number is 1: Oni's. The Stage page's Ring can make it always one of them.
+- **Each ring's own music** in place of Duo's match tunes 21-29 (`Host::stageTunes`, found again from a ladder run's
+  sound requests: 27, 28, 29, 21, 22 ...), at half its level (`Host::guestLevel`). Checked: the sound the same as with
+  Duo's rings to the match, different in it, about as loud (RMS ~1,800 against ~1,400). Not heard by a person yet.
+- **Its colours** (`src/colours.cpp`), by player: players 1 and 2 Ring of Destruction's player 1's and 2's (its sets at
+  17CE0A, the first two a wrestler's ten; the rest are its flashes), players 3 and 4 two of Duo's four (its banks,
+  player n's at 182850 + 4 * (n + 2); a wrestler's row from 9B1A), chosen for each wrestler (`kDuoChosen`, decided
+  2026-12-17 from a sheet of all of them, `work/mbombrd_rod/palettes.png`). Player n plays slot n (a record's +01).
+  Tried and dropped the same day: up and down on the select stepping through six colours, the select's portrait
+  recoloured to match (Duo's portraits have colours of their own, at 18AAA8 on, not the sprite's pens).
+- Taken out of the toolkit with them: `Video::extraTiles` (an object list's entries from the extra set's graphics) and
+  `Machine::videoWritten` / `PutVideoWord`. Kept: `Machine::ExtraSet` (Ring of Destruction's colours are read from its
+  program), `Guest::Camera::Set`, `--object-log`.
+- Checked (2026-12-17): Duo's own ladder and versus movies play through its select and versus screens; a four-player
+  match with each player's colours; `--rollback-test` over a four-player select and match; a save state loaded on the
+  select.
+
+- The extra set is no longer seen by the 68000 (`extra_base = 1000000`): Duo's ending reads at A00000 on, and a read
+  of the extra set marks the scroll tiles written just after as its own (`Machine::scrollFromExtra`).
+- **The ending** (fixed 2026-12-18): its screens after "The champion team of the CWA is born" were garbage until the
+  credits. Skipping the entrance had skipped what the place's name (005F28, called at the start of step 8) sets
+  before it is shown: the match's place FF8FFC, the match number + 0F (10-18 hex, the tenth's 10: the champions'
+  arena), and some of the match's counts cleared. FF8FFC stayed 3 all the ladder, and the ending draws its ring by
+  it. The skip now does both (its hook at 001D2C). Found from random ladder runs (`--auto`, free play, infinite
+  health, one hit: all ten matches in about 100,000 frames), plain Duo's ending right and this game's not, and the
+  game with its rings or its entrances back, each alone. Checked: the place 10-18 hex through the ladder as plain
+  Duo's, the ending's entrance, its fight in Duo's ring and the credits.
+- **Outfits by duplicates** (2026-12-18): a wrestler on the screen once wears his first outfit (Ring of Destruction's
+  player 1's); the second of the same wrestler among the four slots his second (its player 2's), the third and fourth
+  the two of Duo's chosen for him (src/rod.cpp, src/colours.cpp). Checked: a four-player match of two Biffs and two
+  Rastas.
+- **Widescreen** (2026-12-18, src/widescreen.cpp; not offered until the mat is right: RegisterWide and WideFrame are
+  not called from src/rod.cpp): 16:9 in matches in Ring of Destruction's rings (its board draws as
+  wide as the game, guest_stages); 4:3 in Duo's own rings and on the other screens. Not right yet: the mat's bottom
+  corners. Its mat is objects, a window of 25 columns of a wider mat that follows its camera (seen in its port's object
+  memory at five camera places: always 100 pieces, starting 0-15 pixels left of the picture), so the wide picture shows
+  the arena's floor in its corners. Found so far: its draw queue (pointers pushed at 715A/7222/7282 with a type, run
+  by 6084 from the table at 6092: 30 7142, 34 7180, 38 7222, 3C 72A8); 7180 draws a descriptor of (tile, attributes)
+  pairs, 64 bytes a column; window helpers 8998/89C0/89EE (columns from tables by the camera, the map pointer, the place).
+  But the shown guest board, in a match, calls neither 7180 nor 7222 (hooked: only the spare does, in its menus), and
+  the mat's tiles are not in its ROM in a plain layout: where its match's mat is put is still to be found.
+
+Places found on the way (Duo's): the ladder's match number FF9FB8 (1-10, set on the select); the select's cursors
+FF9FBC + player (the icon, FF: not in), his portrait in scroll screen 2's colour sets 4n + 1 to 4n + 3; on the select
+left and right move, Attack picks, up and down do nothing.
+
+## Before 2026-12-17: the first version (Ring of Destruction's fourteen wrestlers and screens)
+
+What follows is the history of the first version, most of it since taken out (above).
+
 ## How it is made
 
 - **Muscle Bomber Duo's program**, as `mbombrd` builds it: Slam Masters' sources (`sources = slammast`), its places in

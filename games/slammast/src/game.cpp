@@ -65,7 +65,6 @@ namespace {
         if (Ram16(kStep) != kStepMatch) {
             return false; // (the attract show's match is the board's own)
         }
-        SetLow16(c.d[0], family::DamageDealt(record & 0xFFFFFF, static_cast<uint16_t>(c.d[0])));
         for (int n = 0; n < kWrestlers; n++) {
             if ((record & 0xFFFFFF) != Wrestler(n)) {
                 continue;

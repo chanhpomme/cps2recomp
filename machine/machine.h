@@ -303,29 +303,7 @@ private:
         if (nativeVideo.Active()) {
             nativeVideo.VideoWritten(address); // (with the mark just made)
         }
-        if (videoWritten) {
-            videoWritten(*this, address);
-        }
     }
-
-public:
-    // For a game's own sources that keep some of video RAM their own (Muscle Bomber Duo x Ring of Destruction's faces in
-    // the panel): told after each write of the game's code to video RAM, to put their own back at once
-    void (*videoWritten)(Machine &machine, uint32_t address) = nullptr;
-    // ... and their own word written there (900000-92FFFF): a scroll screen's map entry's tile word with `fromExtra`, a
-    // tile of the extra set's graphics; the native side told, as of the game's
-    void PutVideoWord(uint32_t address, uint16_t value, bool fromExtra = false) {
-        videoRam[address - 0x900000] = static_cast<uint8_t>(value >> 8);
-        videoRam[address - 0x900000 + 1] = static_cast<uint8_t>(value);
-        if (!scrollFromExtra.empty() && (address & 2) == 0) {
-            scrollFromExtra[(address - 0x900000) / 4] = fromExtra ? 1 : 0;
-        }
-        if (nativeVideo.Active()) {
-            nativeVideo.VideoWritten(address);
-        }
-    }
-
-private:
     // (a CPS+'s extra tile bit for each entry of a bank, kept after the two banks in objectRam; null on a CPS-2)
     uint8_t *SecondHalf(int bank) {
         return m_roms.board.plus ? &objectRam[0x4000 + bank * 0x400] : nullptr;
