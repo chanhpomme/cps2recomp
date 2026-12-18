@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **Final Fight: hit boxes** (Cheats page): where each player, enemy, boss and thing can be hit (blue) and every attack
+  (red), drawn from the boxes the game tests, as its own test-mode overlay places them, with each picture's objects. A
+  score made with them on is still kept. The beat-'em-up toolkit has them for the other beat-'em-ups to take up.
+- **Final Fight**: every instruction of cerroverb's MAME traces ([ffight-disasm](https://github.com/cerroverb/ffight-disasm))
+  now runs translated (1,186 more), and the game's addresses are named from that disassembly.
+- **Online play on the same network, no internet needed** (#751): a host's game says what it hosts on its network while
+  it waits, and the launcher's Online page lists those matches under **On this network**, joined straight at the host's
+  address; nothing goes through the online service. The host's waiting screen shows its address on the network, and
+  the join box (**Have a code or an address for a match?**) takes that address as well as a code. Before, a match could
+  only be found through the online service, so without it ("Couldn't reach the online service") two machines side by
+  side couldn't play. (recomp-common #202)
+- **ROM sets: why one won't do, in plain words** (#773): a set the launcher can't use now says what is wrong with it
+  instead of a missing file's checksum: a split set without its parent's zip (and which zip to add), an old set
+  without its `.key` file, another revision or region of the game, a hack or bad dump, or another game's set
+  (`launcher/src/romcheck.cpp`, `romcheck::explain`).
+
+## 2.7.0
+
+**Capcom Sports Club and Warriors of Fate, online co-op for three and four players, and controls you can change while
+playing.** Two new games join the collection: Capcom's soccer, basketball and tennis, with soccer co-op and golden goal,
+and Warriors of Fate for up to four. Every beat-'em-up now plays online with all its players, you can pick your side
+online, and the in-game menu has a Controls tab. strygo's Street Fighter Alpha 3 Upper, Night Warriors EX and Ultra
+Street Fighter II play as versions of their games, and Super Street Fighter II EX moves to rc16. **Online, both players
+need this version.**
+
 - **Capcom Sports Club** (`games/csclub`, set `csclub`, Europe 971017; early): Capcom's 1997
   soccer, basketball and tennis on the CPS-2. **Sports** (Game page): all three, or one alone as a game of its own,
   Kick Stars, Smash Stars or Dunk Stars, each with its name on the boot screen, its own title and attract mode, and Start
