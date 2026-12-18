@@ -21,7 +21,9 @@
 // its own port found (its steps, its credits, where it sets a match's stage, its clock, its stage's objects, its
 // camera), and can then be shown by any game. Vampire Savior Definitive shows Darkstalkers' and Street Fighter Alpha
 // 2's (games/vsav_definitive/src/stages.cpp); Alpha 2 and Zero 2 Alpha show Darkstalkers' and Vampire Savior's
-// (games/sfa2/src/stages.cpp). The guests' facts: games/dstlk/guest.h, games/sfa2/guest.h, games/vampire_savior/guest.h.
+// (games/sfa2/src/stages.cpp); Muscle Bomber Duo x Ring of Destruction, a CPS-1's, shows Ring of Destruction's rings
+// (games/mbombrd_rod/src/stages.cpp). The guests' facts: games/dstlk/guest.h, games/sfa2/guest.h,
+// games/vampire_savior/guest.h, games/ringdest/guest.h.
 #pragma once
 
 #include "../machine/m68k.h"
@@ -73,8 +75,13 @@ struct Guest {
     //   (placeX, placeY), the routine returned from; with `endLeft` its record's own ends (words at these offsets, by
     //   stage), the place wanted put as far between them as the game's is between its own; with `placeDown` its place
     //   up and down counts down the picture (the top's), from its lowest
-    enum class Camera { Steps, Extents, Place } camera = Camera::Steps;
+    // - Set: its camera's place itself (words at cameraAtX and cameraAtY) given the place wanted at one point of its code
+    //   (`across`), before its code there reads it, and its code goes on (a camera that is not a routine's record: Ring
+    //   of Destruction's, a task's own words that it eases toward where its fighters are)
+    enum class Camera { Steps, Extents, Place, Set } camera = Camera::Steps;
     uint32_t across = 0, up = 0;
+    // (Set: its camera's lowest place up; a place wanted below it is made up by moving its picture, Machine::guestShift)
+    int lowest = -0x8000;
     uint32_t placeX = 0x10, placeY = 0x14, stepX = 0x34, stepY = 0x36, wayX = 0x2C, wayY = 0x2D;
     uint8_t wayRight = 4, wayLeft = 0, wayUp = 0x0C, wayDown = 0x08;
     int middle = 0xC0, halfApart = 0x60, above = 0x60; // (Extents: the picture's middle; the players' edges; height)
@@ -145,10 +152,14 @@ struct Host {
     bool (*panel)(uint32_t tile, uint16_t attributes) = nullptr;       // ... and of those, its panel's: over the stage's front
     unsigned panelLayers = 0; // its scroll screens that are its panel, not its stage's (layerMask's bits): laid over too
     std::vector<uint16_t> stageTunes; // its stages' tunes: the guest's music plays in their place
+    // ... as loud as this, of the guest's own (of 0x10000: a guest mastered louder than the game)
+    uint32_t guestLevel = 0x10000;
     // The stage wanted now: 1 the first guest's first, on through each guest's in turn (0: the game's own)
     int (*wanted)() = nullptr;
-    // A feature with which the guests' stages are made ready from the start (else from the first wanted)
+    // A feature with which the guests' stages are made ready from the start (else from the first wanted), or always (a
+    // game whose every match is on a guest's stage)
     const char *feature = nullptr;
+    bool always = false;
 };
 
 // --stage-look FILE: each frame of the stage viewer that shows its stage (another game's or the game's own), the stage's

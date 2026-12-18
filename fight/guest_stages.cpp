@@ -518,6 +518,25 @@ namespace {
         ReturnGuest(c);
         return true;
     }
+    // Set: its camera's place (cameraAtX, cameraAtY) given the place wanted, as far as it goes in a frame (kMostPlace),
+    // just before its code reads it; its code goes on
+    bool SetPlace(M68K &c) {
+        int index;
+        if (!Following(c, index)) {
+            return false;
+        }
+        const Guest &guest = Guests()[index];
+        int x, y;
+        WantedAt(guest, c.ram, x, y);
+        const int wasX = static_cast<int16_t>(C16(c, guest.cameraAtX));
+        SetC16(c, guest.cameraAtX, static_cast<uint16_t>(wasX + std::clamp(x - wasX, -kMostPlace, kMostPlace)));
+        if (guest.cameraAtY) {
+            const int wasY = static_cast<int16_t>(C16(c, guest.cameraAtY));
+            y = std::max(y, guest.lowest);
+            SetC16(c, guest.cameraAtY, static_cast<uint16_t>(wasY + std::clamp(y - wasY, -kMostPlace, kMostPlace)));
+        }
+        return false;
+    }
 
     // --- the stage wanted ---
 
@@ -636,7 +655,7 @@ namespace {
             g_frame(machine);
         }
         // (with the feature on, the stages are made ready from the start)
-        if ((h.feature && FeatureOn(h.feature)) || FeatureOn(kOpponentsFeature)) {
+        if (h.always || (h.feature && FeatureOn(h.feature)) || FeatureOn(kOpponentsFeature)) {
             for (int n = 0; n < static_cast<int>(Guests().size()); n++) {
                 StartMaking(n);
             }
@@ -721,7 +740,7 @@ namespace {
         // it plays
         const Soundtrack::State &music = machine.soundtrack.state;
         const bool playing = shown && music.song >= 0 && machine.soundtrack.Taken(static_cast<uint16_t>(music.song));
-        const int64_t gain = playing ? static_cast<int64_t>(music.level) * music.allLevel / Soundtrack::kFull : 0;
+        const int64_t gain = playing ? static_cast<int64_t>(music.level) * music.allLevel / Soundtrack::kFull * h.guestLevel / 0x10000 : 0;
         const size_t from = std::min(g_soundBefore, machine.audio.size());
         const size_t made = std::min(machine.audio.size() - from, board.audio.size());
         for (size_t i = 0; i < made && gain; i++) {
@@ -1011,6 +1030,10 @@ void Register(const Host &host, std::vector<Guest> guests) {
             }
         } else {
             AddGuestHook(guest.id, guest.stageAt, StageSet);
+        }
+        if (guest.camera == Guest::Camera::Set) {
+            AddGuestHook(guest.id, guest.across, SetPlace);
+            continue;
         }
         const bool steps = guest.camera == Guest::Camera::Steps, place = guest.camera == Guest::Camera::Place;
         AddGuestHook(guest.id, guest.across, place ? PlaceAcross : steps ? StepAcross : ExtentsAcross);

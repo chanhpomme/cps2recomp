@@ -350,6 +350,10 @@ void Machine::RunLine() {
                                          video.Options());
             }
         }
+        if (objectLog) {
+            fwrite(video.LatchedObjects(), 2, 0x1000, objectLog);
+            fwrite(objectRegs, 2, 6, objectLog);
+        }
     }
 
     // (the board's timing: the video chip's DMA holds the 68000's bus at the start of the line)

@@ -71,6 +71,7 @@ struct Options {
     std::string hashLog;       // per-frame state hash log
     std::string recordEntries; // entries file to add to (tools/recomp.py reads it)
     std::string dumpProgram;   // write the deciphered program here and stop
+    std::string dumpGraphics;  // write the decoded graphics here (and the extra set's, FILE.extra) and stop
     std::string audioDump;     // WAV file of the sound (headless)
     std::string videoOut;      // --record-video FILE.mp4: the whole run recorded as a video (video_record.h), as the Video page's Record video does
     bool exportVideo = false;  // --export-video FILE.mp4 (with --match-replay): the replay as a video, the game's picture alone, then the end
@@ -110,6 +111,8 @@ struct Options {
     int cpuSpeed = 1;         // --cpu-speed
     int cpuClock = 0;         // --cpu-clock (0: game.cfg's)
     std::string ramLog;       // --ram-log
+    std::string objectLog;    // --object-log
+    int layerMask = -1;       // --layer-mask (-1: all)
     std::string renderer;     // --renderer sdl|gpu (gpu unless said)
     std::string shader;       // --shader FILE.slangp: that shader preset, whatever the Display page's Shader says (shading.h)
     std::string presentTest;  // --present-test FILE.png: the last picture drawn by the GPU path with no window

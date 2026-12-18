@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Muscle Bomber Duo x Ring of Destruction** (early; `games/mbombrd_rod`, sets `mbombrd` and `ringdest` side by side):
+  the project's own mix. Muscle Bomber Duo as it is (its ten wrestlers, screens, two against two, up to four players
+  and online) in Ring of Destruction's rings, a ring for each of the ladder's ten matches with its own music, and in
+  Ring of Destruction's colours: a wrestler wears its player 1 outfit, and a second, third or fourth of the same one
+  its player 2 outfit and two of Duo's. Duo's own rings are an option. The toolkit lets a game read its extra set's
+  tables (`Machine::ExtraSet`) and show a guest's stage with a camera that is not a routine's record
+  (`Guest::Camera::Set`); `--object-log`, `--layer-mask` and `--dump-graphics` for tools.
 - **Capcom Sports Club** (`games/csclub`, set `csclub`, Europe 971017; early): Capcom's 1997
   soccer, basketball and tennis on the CPS-2. **Sports** (Game page): all three, or one alone as a game of its own,
   Kick Stars, Smash Stars or Dunk Stars, each with its name on the boot screen, its own title and attract mode, and Start
